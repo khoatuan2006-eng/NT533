@@ -42,6 +42,12 @@ class Service(rpc.ProcessingServiceServicer):
         self.capacity = asyncio.Semaphore(config.concurrency)
         self.admitted = 0
 
+    def close(self) -> None:
+        """Stop the workload's worker processes, if it has any."""
+        close = getattr(self.workload, "close", None)
+        if close is not None:
+            close()
+
     async def _validate_request(self, request: pb.TaskRequest, context: grpc.aio.ServicerContext) -> None:
         if not request.request_id or request.workload not in ("light", "heavy"):
             await context.abort(
@@ -102,6 +108,7 @@ class Service(rpc.ProcessingServiceServicer):
         budget = min(remaining, self.config.timeout_s) if remaining is not None else self.config.timeout_s
         end = time.monotonic() + budget
         queued_ms = 0.0
+        work_result = None
         budget_at_entry = budget
         # abort() sends trailers immediately, so identify this instance before any
         # failure path; callers use it to attribute errors to an endpoint.
@@ -119,7 +126,11 @@ class Service(rpc.ProcessingServiceServicer):
             async with asyncio.timeout(budget):
                 async with self.capacity:
                     queued_ms = (time.perf_counter() - start) * 1000
-                    await self.workload.execute(request)
+                    outcome = await self.workload.execute(request)
+                    # Waiting for a CPU worker is queueing too: it grows with load.
+                    queued_ms += (outcome.queued_s if outcome else 0) * 1000
+                    if outcome and outcome.value is not None:
+                        work_result = str(outcome.value)
 
                     children = await self._execute_dependencies(request, end)
                     result = pb.TaskResult(
@@ -151,14 +162,16 @@ class Service(rpc.ProcessingServiceServicer):
                 self.admitted -= 1
             duration_ms = (time.perf_counter() - start) * 1000
             # Custom diagnostic trailers; these are not a cross-host clock comparison.
-            context.set_trailing_metadata(
-                (
-                    identity,
-                    ("x-server-duration-ms", f"{duration_ms:.3f}"),
-                    ("x-server-budget-ms", f"{budget_at_entry * 1000:.3f}"),
-                    ("x-server-queue-ms", f"{queued_ms:.3f}"),
-                )
-            )
+            trailers = [
+                identity,
+                ("x-server-duration-ms", f"{duration_ms:.3f}"),
+                ("x-server-budget-ms", f"{budget_at_entry * 1000:.3f}"),
+                ("x-server-queue-ms", f"{queued_ms:.3f}"),
+            ]
+            if work_result is not None:
+                # F(n) mod 10^9+7 from the CPU work: shows the service really computed it.
+                trailers.append(("x-work-result", work_result))
+            context.set_trailing_metadata(tuple(trailers))
             if self.request_log == "all" or (self.request_log == "errors" and status != "ok"):
                 self._log(request, status, duration_ms, queued_ms, budget_at_entry)
 

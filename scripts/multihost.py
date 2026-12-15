@@ -94,6 +94,9 @@ class ClusterSpec:
     envoy_access_log: str = "all"
     address: str = ""
     ssh_config: str = ""
+    # Per-service workload overrides written into topology.json, e.g.
+    # {"service-b": {"work_units": 30000, "cpu_workers": 1, "delay_s": 0}}.
+    workload: dict[str, dict] = field(default_factory=dict)
 
     @classmethod
     def three_nodes(cls, addresses: list[str], ingress_port: int = 80) -> ClusterSpec:
@@ -113,7 +116,7 @@ class ClusterSpec:
         known = {
             "schema_version", "nodes", "consul_servers", "controlplanes", "ingress", "ingress_port",
             "envoy_concurrency", "concurrency", "request_log", "envoy_access_log", "address", "ssh_config",
-            "comment",
+            "workload", "comment",
         }  # fmt: skip
         if not isinstance(raw, dict) or raw.get("schema_version") != 1 or set(raw) - known:
             raise ValueError(f"spec needs schema_version 1 and only these keys: {', '.join(sorted(known))}")
@@ -152,6 +155,7 @@ class ClusterSpec:
             raw.get("envoy_access_log", "all"),
             raw.get("address", ""),
             raw.get("ssh_config", ""),
+            dict(raw.get("workload", {})),
         )
         spec.validate()
         return spec
@@ -199,6 +203,12 @@ class ClusterSpec:
         for service, value in self.concurrency.items():
             if service not in counts or type(value) is not int or not 1 <= value <= 10_000:
                 raise ValueError("concurrency maps service-a/b/c to 1..10000")
+        for service, values in self.workload.items():
+            if service not in counts or not isinstance(values, dict) or not values:
+                raise ValueError("workload maps service-a/b/c to an object of settings")
+            unknown = set(values) - WORKLOAD_KEYS
+            if unknown:
+                raise ValueError(f"workload.{service}: only {', '.join(sorted(WORKLOAD_KEYS))} are allowed")
 
     def placement(self) -> dict[str, list[tuple[str, str, int]]]:
         result = {}
@@ -253,7 +263,12 @@ class ClusterSpec:
             "envoy_access_log": self.envoy_access_log,
             "address": self.address,
             "ssh_config": self.ssh_config,
+            "workload": self.workload,
         }
+
+
+# Topology settings a spec may override per service; topology.py checks their values.
+WORKLOAD_KEYS = {"delay_s", "work_units", "cpu_workers", "heavy_multiplier"}
 
 
 def envoy_breakers(a_instances: int, a_concurrency: int, envoy_concurrency: int) -> dict[str, int]:
@@ -348,6 +363,7 @@ class ClusterDeployment:
             service["instances"] = {}
             if name in spec.concurrency:
                 service["concurrency"] = spec.concurrency[name]
+            service.update(spec.workload.get(name, {}))
         for node, instances in spec.placement().items():
             for service, instance, port in instances:
                 topology["services"][service]["instances"][instance] = f"{self.nodes[node]}:{port}"
@@ -363,6 +379,10 @@ class ClusterDeployment:
             if "dependencies" in service:
                 service["dependencies"] = [d for d in service["dependencies"] if d not in absent]
         self._write(directory / "topology.json", topology)
+        # Fail here, not when every container refuses to start on the VMs.
+        from grpc_lb.topology import load_topology
+
+        load_topology(directory / "topology.json")
         self._write(
             directory / "bootstrap.json",
             {

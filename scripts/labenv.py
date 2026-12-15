@@ -90,6 +90,7 @@ class LabEnvironment(Protocol):
     def partition(self, side_a: list[str], side_b: list[str]) -> None: ...
     def degrade(self, node: str, *, delay_ms: int = 0, loss_percent: float = 0) -> None: ...
     def degrade_instance(self, instance: str, *, delay_ms: int) -> None: ...
+    def limit_cpu(self, instance: str, *, cpus: float) -> None: ...
     def heal(self) -> None: ...
     def consul_leader(self) -> str: ...
     def provenance(self) -> dict: ...
@@ -367,8 +368,18 @@ class ComposeLab:
         netem = f"tc qdisc replace dev eth0 root netem delay {int(delay_ms)}ms"
         self.sh("set -e\n" + "\n".join(self._in_namespace(row, [netem]) for row in rows), root=True)
 
+    def limit_cpu(self, instance: str, *, cpus: float) -> None:
+        """Cap the CPU one container may use; it keeps running."""
+        if not 0 < cpus <= 64:
+            raise ValueError("cpus must be in (0, 64]")
+        rows = self._select(services=[instance])
+        self.sh(f"docker update --cpus {float(cpus)} {shlex.join(row['name'] for row in rows)}", root=True)
+
     def heal(self) -> None:
-        """Remove every partition and degradation; safe to call when none is active."""
+        """Remove every partition, degradation and CPU cap; safe to call when none is active."""
+        from labenv_ssh import uncap_cpus
+
+        self.sh(uncap_cpus(self.project, docker="docker"), root=True)
         cleanup = [
             "iptables -F INPUT",
             "iptables -F OUTPUT",
@@ -493,6 +504,9 @@ def main():
     slow_one = commands.add_parser("degrade-instance", help="Làm chậm phản hồi của một instance, ví dụ b-2")
     slow_one.add_argument("instance")
     slow_one.add_argument("--delay-ms", type=int, required=True)
+    capped = commands.add_parser("limit-cpu", help="Giới hạn CPU của một instance, ví dụ b-2 --cpus 0.5")
+    capped.add_argument("instance")
+    capped.add_argument("--cpus", type=float, required=True)
     args = parser.parse_args()
     lab = make_lab(wsl=args.wsl, compose=args.compose, env=args.env)
     mutating = {
@@ -505,6 +519,7 @@ def main():
         "partition",
         "degrade",
         "degrade-instance",
+        "limit-cpu",
     }
     if args.command in mutating and hasattr(lab, "ensure_free"):
         # Do not disturb a teammate's run on the shared cluster.
@@ -552,6 +567,8 @@ def main():
         lab.degrade(args.node, delay_ms=args.delay_ms, loss_percent=args.loss_percent)
     elif args.command == "degrade-instance":
         lab.degrade_instance(args.instance, delay_ms=args.delay_ms)
+    elif args.command == "limit-cpu":
+        lab.limit_cpu(args.instance, cpus=args.cpus)
 
 
 if __name__ == "__main__":

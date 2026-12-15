@@ -278,3 +278,29 @@ def test_spec_without_c_drops_it_from_the_call_graph(tmp_path):
     path.write_text(json.dumps(raw), encoding="utf-8")
     with pytest.raises(ValueError, match="service-b"):
         ClusterSpec.from_file(path)
+
+
+def test_spec_workload_sets_cpu_work_for_one_service(tmp_path):
+    workload = {"service-b": {"work_units": 30000, "cpu_workers": 1, "delay_s": 0}}
+    spec = ClusterSpec.from_file(example_spec(tmp_path, workload=workload))
+    out = tmp_path / "cluster"
+    ClusterDeployment(spec).render(out)
+    _, topology = load_topology(out / "topology.json")
+    assert topology["service-b"].work_units == 30000 and topology["service-b"].delay_s == 0
+    assert topology["service-a"].work_units == 0  # A stays a coordinator that only waits
+    assert spec.to_json()["workload"] == workload
+
+
+@pytest.mark.parametrize(
+    "workload",
+    [{"service-x": {"work_units": 1}}, {"service-b": {"timeout_s": 1}}, {"service-b": {}}],
+)
+def test_spec_workload_rejects_unknown_services_and_keys(tmp_path, workload):
+    with pytest.raises(ValueError):
+        ClusterSpec.from_file(example_spec(tmp_path, workload=workload))
+
+
+def test_bad_workload_values_fail_at_render_not_on_the_vms(tmp_path):
+    spec = ClusterSpec.from_file(example_spec(tmp_path, workload={"service-b": {"work_units": -5}}))
+    with pytest.raises(ValueError, match="work_units"):
+        ClusterDeployment(spec).render(tmp_path / "cluster")

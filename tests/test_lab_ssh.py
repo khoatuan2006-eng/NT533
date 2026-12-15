@@ -246,3 +246,19 @@ def test_heal_and_new_faults_cancel_earlier_self_removal_timers():
     lab.sent.clear()
     lab.heal()
     assert all(script.startswith(labenv_ssh.CANCEL_TIMERS) for _, script in lab.sent)
+
+
+def test_limit_cpu_caps_one_container_and_heal_lifts_every_cap():
+    lab = FakeSsh()
+    lab.limit_cpu("b-2", cpus=0.5)
+    node, script = lab.sent[0]
+    assert node == "node3" and "docker update --cpus 0.5" in script and script.endswith("ps -q b-2)")
+    with pytest.raises(ValueError):
+        lab.limit_cpu("b-9", cpus=0.5)
+    with pytest.raises(ValueError):
+        lab.limit_cpu("b-2", cpus=0)
+    lab.sent.clear()
+    lab.heal()
+    # A cap is lifted by raising it to the whole VM; containers never capped are skipped.
+    assert all("docker update --cpus $(nproc)" in script for _, script in lab.sent)
+    assert all("label=com.docker.compose.project=" in script for _, script in lab.sent)
