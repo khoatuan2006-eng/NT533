@@ -15,7 +15,7 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).parent.parent.resolve()
 PROTO_DIR = REPO_ROOT / "api"
 OUT_DIR = REPO_ROOT / "src" / "grpc_lb" / "generated"
-PROTO_FILES = ["workload.proto", "processing.proto"]
+PROTO_FILES = ["processing.proto"]
 
 
 def main() -> None:
