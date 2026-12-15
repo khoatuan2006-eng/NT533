@@ -1,0 +1,82 @@
+{
+  "started_unix_s": 1797334921.493508,
+  "provenance": {
+    "driver": "ssh",
+    "git_commit": "",
+    "python": "3.12.3",
+    "platform": "linux",
+    "address": "172.31.20.204:80",
+    "nodes": {
+      "node1": {
+        "kernel": "7.0.0-1018-aws",
+        "cpus": "2",
+        "mem_kb": "3903700",
+        "docker": "29.1.3",
+        "release": "7aedb1e16b586aa7"
+      },
+      "node2": {
+        "kernel": "7.0.0-1018-aws",
+        "cpus": "2",
+        "mem_kb": "3903692",
+        "docker": "29.1.3",
+        "release": "7aedb1e16b586aa7"
+      },
+      "node3": {
+        "kernel": "7.0.0-1017-aws",
+        "cpus": "2",
+        "mem_kb": "3903704",
+        "docker": "29.1.3",
+        "release": "7aedb1e16b586aa7"
+      },
+      "node4": {
+        "kernel": "7.0.0-1017-aws",
+        "cpus": "2",
+        "mem_kb": "3903704",
+        "docker": "29.1.3",
+        "release": "7aedb1e16b586aa7"
+      }
+    }
+  },
+  "parameters": {
+    "variants": [
+      "xds",
+      "static",
+      "static-lr",
+      "xds-beta",
+      "xds-rl"
+    ],
+    "scenarios": [
+      "even",
+      "slow-b2"
+    ],
+    "rates": [
+      50,
+      100,
+      200,
+      400
+    ],
+    "profiles": [
+      "step-up x2"
+    ],
+    "repetitions": 3,
+    "duration": 30,
+    "settle": 90.0,
+    "workload": "light",
+    "heavy_share": 0,
+    "cpu_limit": 0.5,
+    "slow_ms": 50,
+    "max_inflight": 512,
+    "seed": 1,
+    "output": "results/e0-e4-20261215-1441/E1",
+    "report": null,
+    "wsl": null,
+    "compose": null,
+    "env": "configs/lab.vpc.json",
+    "loads": [
+      {
+        "name": "step-upx2",
+        "spec": "100:60,200:60,400:60 x2"
+      }
+    ]
+  }
+}

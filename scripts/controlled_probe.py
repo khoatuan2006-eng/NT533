@@ -7,6 +7,7 @@ import asyncio
 import json
 import math
 import platform
+import random
 import time
 import uuid
 from collections import Counter
@@ -114,11 +115,16 @@ class Probe:
             stub = rpc.ProcessingServiceStub(channel)
             await asyncio.wait_for(channel.channel_ready(), args.ready_timeout)
 
+            heavy_share = getattr(args, "heavy_share", 0)
+            mix = random.Random(self.run_id)
+
             def request(index):
+                # A mix of light and heavy requests: service times differ from call to call.
+                heavy = heavy_share and mix.random() < heavy_share
                 return pb.TaskRequest(
                     request_id=f"{self.run_id}-{index}",
                     target_service=args.entry,
-                    workload=args.workload,
+                    workload="heavy" if heavy else args.workload,
                     remaining_hops=64,
                 )
 
@@ -207,6 +213,7 @@ def main():
     )
     parser.add_argument("--entry", default="service-a")
     parser.add_argument("--workload", choices=["light", "heavy"], default="light")
+    parser.add_argument("--heavy-share", type=float, default=0, help="Fraction of requests sent as heavy")
     parser.add_argument("--rate", type=float, default=50)
     parser.add_argument("--duration", type=float, default=30)
     parser.add_argument("--timeout", type=float, default=3)
@@ -225,6 +232,8 @@ def main():
         parser.error("Rates, durations, deadlines and capacity must be positive")
     if args.warmup < 0 or (args.fault_at is not None and not 0 <= args.fault_at < args.duration):
         parser.error("Invalid warmup or fault offset")
+    if not 0 <= args.heavy_share <= 1 or (args.heavy_share and args.workload != "light"):
+        parser.error("--heavy-share is a fraction 0..1 and mixes heavy into --workload light")
     asyncio.run(Probe(args).run())
 
 

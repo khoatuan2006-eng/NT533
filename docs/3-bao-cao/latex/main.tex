@@ -1,0 +1,475 @@
+% Biên dịch được bằng pdfLaTeX hoặc XeLaTeX.
+\documentclass[12pt,a4paper,oneside]{extreport}
+
+\usepackage{iftex}
+\ifPDFTeX
+  \usepackage[utf8]{inputenc}
+  \usepackage[T5]{fontenc}
+  \usepackage{tgtermes}
+  \usepackage[scale=0.9]{tgcursor}
+\else
+  \usepackage{fontspec}
+  \IfFontExistsTF{Times New Roman}{\setmainfont{Times New Roman}}{\setmainfont{TeX Gyre Termes}}
+  \IfFontExistsTF{DejaVu Sans Mono}{\setmonofont{DejaVu Sans Mono}[Scale=0.85]}{}
+\fi
+\usepackage[vietnamese]{babel}
+\usepackage[left=3cm,right=2cm,top=2.5cm,bottom=2.5cm]{geometry}
+\usepackage{setspace}\setstretch{1.3}
+\usepackage{graphicx,booktabs,tabularx,multirow,array,float,enumitem,xcolor}
+\usepackage{amsmath}
+\usepackage[font=small,labelsep=period]{caption}
+\usepackage{titlesec,tocloft,fancyhdr}
+\usepackage[hidelinks]{hyperref}
+\usepackage{xurl}
+
+\graphicspath{{images/}}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{6pt}
+\setlist{itemsep=2pt,topsep=4pt}
+\renewcommand{\arraystretch}{1.2}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\newcolumntype{R}{>{\raggedleft\arraybackslash}X}
+
+% Chương: "CHƯƠNG 1: TÊN CHƯƠNG"
+\titleformat{\chapter}[block]{\normalfont\large\bfseries}{CHƯƠNG \thechapter:}{0.5em}{\MakeUppercase}
+\titlespacing*{\chapter}{0pt}{0pt}{12pt}
+\titleformat{\section}{\normalfont\normalsize\bfseries}{\thesection.}{0.5em}{}
+\titleformat{\subsection}{\normalfont\normalsize\bfseries\itshape}{\thesubsection.}{0.5em}{}
+\renewcommand{\cftchapfont}{\bfseries}
+\renewcommand{\cftchappagefont}{\bfseries}
+\renewcommand{\cftchappresnum}{CHƯƠNG }
+\renewcommand{\cftchapaftersnum}{:}
+\setlength{\cftchapnumwidth}{6.2em}
+\renewcommand{\cftchapleader}{\cftdotfill{\cftdotsep}}
+
+\addto\captionsvietnamese{%
+  \renewcommand{\contentsname}{MỤC LỤC}%
+  \renewcommand{\listfigurename}{DANH MỤC HÌNH}%
+  \renewcommand{\listtablename}{DANH MỤC BẢNG}%
+  \renewcommand{\bibname}{TÀI LIỆU THAM KHẢO}%
+  \renewcommand{\figurename}{Hình}%
+  \renewcommand{\tablename}{Bảng}}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyfoot[C]{\thepage}
+\renewcommand{\headrulewidth}{0pt}
+\fancypagestyle{plain}{\fancyhf{}\fancyfoot[C]{\thepage}\renewcommand{\headrulewidth}{0pt}}
+
+% Hình: nếu chưa có file ảnh thì hiện khung giữ chỗ.
+\newcommand{\hinh}[3][0.95]{%
+  \begin{figure}[H]\centering
+  \IfFileExists{images/#2}{\includegraphics[width=#1\linewidth]{#2}}%
+    {\fbox{\parbox[c][4cm][c]{0.8\linewidth}{\centering\small Chèn ảnh: \texttt{images/#2}}}}
+  \caption{#3}\label{fig:#2}
+  \end{figure}}
+
+\newcommand{\cmd}[1]{\texttt{#1}}
+\newcount\dotcount
+\newcommand{\dotlines}[1]{\dotcount=0\loop\ifnum\dotcount<#1\noindent\makebox[\linewidth]{\dotfill}\par\advance\dotcount by 1\repeat}
+
+% Thông tin trang bìa
+\newcommand{\detai}{TRIỂN KHAI VÀ ĐÁNH GIÁ HỆ THỐNG CÂN BẰNG TẢI\\PHÂN TÁN THEO ĐỘ TRỄ CHO DỊCH VỤ gRPC}
+\newcommand{\thoigian}{23/9/2026 -- 15/12/2026}
+
+\begin{document}
+
+%======================== TRANG BÌA ========================
+\begin{titlepage}
+\newgeometry{left=2.5cm,right=2.5cm,top=2cm,bottom=2cm}
+\centering
+{\large\bfseries TRƯỜNG ĐẠI HỌC CÔNG NGHỆ THÔNG TIN, ĐHQG-HCM\\[2pt]
+KHOA MẠNG MÁY TÍNH VÀ TRUYỀN THÔNG\par}
+\vspace{1.2cm}
+\IfFileExists{images/logo-uit.png}{\includegraphics[width=4.2cm]{logo-uit.png}}{\fbox{\parbox[c][4cm][c]{4.2cm}{\centering Logo}}}\par
+\vspace{1.2cm}
+{\large\bfseries BÁO CÁO ĐỒ ÁN MÔN HỌC\\[2pt] HỆ TÍNH TOÁN PHÂN BỐ\par}
+\vspace{1cm}
+{\large\bfseries ĐỒ ÁN\par}
+\vspace{0.3cm}
+{\Large\bfseries \detai\par}
+\vspace{1.4cm}
+{\large Giảng viên hướng dẫn: ThS. Bùi Thanh Bình\par}
+\vspace{0.8cm}
+{\large Thực hiện bởi nhóm 7, bao gồm:\par}
+\vspace{0.2cm}
+{\large
+\begin{tabular}{lc}
+\toprule
+\textbf{Họ tên thành viên} & \textbf{MSSV}\\
+\midrule
+Nguyễn Huỳnh Đăng Khoa & 24520829\\
+Phạm Hữu Lầu & 24520947\\
+Nguyễn Hữu Tiến Đạt & 24520277\\
+\bottomrule
+\end{tabular}\par}
+\vfill
+{\large Thời gian thực hiện: \thoigian\par}
+\vspace{0.3cm}
+{\small Link Demo: \url{https://drive.google.com/file/d/1ym2mE7gqJwaW75QrIQRc8OsPJoehE5kF/view?usp=sharing}\\
+Link Slide: \url{https://www.canva.com/design/DAHbzPlQi7E/KBEDAEUcVaTnAIcwmnep-A/edit}\par}
+\restoregeometry
+\end{titlepage}
+
+\pagenumbering{arabic}
+\setcounter{page}{1}
+
+%======================== LỜI CẢM ƠN ========================
+\chapter*{\centering LỜI CẢM ƠN}
+Các thành viên nhóm 7 xin gửi lời cảm ơn chân thành tới giảng viên hướng dẫn, ThS. Bùi Thanh Bình, đã tận tình hỗ trợ nhóm trong suốt quá trình thực hiện đồ án. Qua đồ án, nhóm đã tích lũy được nhiều kiến thức chuyên môn bổ ích và rèn luyện kỹ năng làm việc nhóm.
+
+Dù đã cố gắng hoàn thiện đồ án, do còn hạn chế về kinh nghiệm nên báo cáo khó tránh khỏi thiếu sót. Nhóm rất mong nhận được góp ý từ quý thầy cô và các bạn.
+
+\hfill Nhóm 7 xin chân thành cảm ơn!
+
+%======================== NHẬN XÉT ========================
+\chapter*{\centering NHẬN XÉT CỦA GIẢNG VIÊN}
+\vspace{0.4cm}
+\dotlines{24}
+
+%======================== MỤC LỤC ========================
+\tableofcontents
+\listoffigures
+\listoftables
+
+%======================== CHƯƠNG 1 ========================
+\chapter{Tổng quan đề tài}
+
+\section{Bài toán và mục tiêu}
+Trong hệ phân tán, mỗi dịch vụ chạy nhiều bản sao trên nhiều máy, và bộ cân bằng tải phải chọn một bản sao cho từng request. Round Robin chia đều cho mọi bản sao còn khỏe, Least Request ưu tiên bản sao có ít request đang chờ nhất. Trên thực tế, một bản sao có thể vẫn trả lời kiểm tra sức khỏe nhưng chậm hơn các bản sao khác, do máy bị chia sẻ tài nguyên, bị giới hạn CPU hoặc mạng nghẽn. Kiểm tra sức khỏe không phát hiện được trường hợp này, nên bản sao chậm vẫn nhận phần tải như bình thường và kéo độ trễ của cả hệ thống.
+
+Đề tài xây dựng một hệ thống cân bằng tải phân tán hai tầng cho dịch vụ gRPC, trong đó trọng số chia tải giữa các bản sao được điều chỉnh theo độ trễ đo được, và mức điều chỉnh do một bộ học tăng cường (RL) chọn. Mục tiêu cụ thể:
+\begin{itemize}
+  \item Triển khai hệ thống trên bốn máy ảo AWS EC2: hai Envoy ở cổng vào, bốn bản sao dịch vụ điều phối A, bốn bản sao dịch vụ xử lý B, cụm Consul ba voter và hai control plane xDS chứa bộ điều khiển trọng số.
+  \item Phân tích cách các thành phần phối hợp để chia tải, phát hiện dịch vụ và chịu lỗi.
+  \item Cho dịch vụ B hai chế độ xử lý: chờ cố định và tính toán thật trên CPU với độ phức tạp $O(n)$.
+  \item Đánh giá RL so với Round Robin, Least Request và trọng số theo độ trễ với $\beta$ cố định dưới bốn tình huống: tải đồng đều, bản sao chậm cố định, bản sao yếu dần theo tải và request có độ nặng khác nhau.
+  \item Xây dựng hướng dẫn cài đặt, sử dụng và kịch bản trình diễn.
+\end{itemize}
+
+\section{Phạm vi và phương pháp thực hiện}
+Cụm gồm bốn máy ảo EC2 c7i-flex.large (2 vCPU, 4 GiB RAM) trong cùng một VPC ở vùng Sydney. Dịch vụ A chỉ điều phối; dịch vụ B là tầng xử lý và là nơi so sánh các thuật toán. B có hai chế độ: chờ khoảng 5~ms rồi trả lời, hoặc tính số Fibonacci thứ $n$ theo modulo $10^9+7$, tốn khoảng 4,7~ms CPU cho mỗi request.
+
+Nhóm dùng phương pháp gây lỗi có chủ đích, áp cùng một sự cố cho mọi thuật toán:
+\begin{itemize}
+  \item \textbf{Bản sao chậm cố định}: dùng \cmd{tc netem} làm trễ gói tin trả lời của riêng bản sao đó thêm 50~ms; bản sao vẫn qua kiểm tra sức khỏe.
+  \item \textbf{Bản sao yếu dần theo tải}: dùng \cmd{docker update --cpus} giới hạn CPU của bản sao; độ trễ của nó tăng theo lượng tải nhận được.
+\end{itemize}
+Bộ phát tải chạy trên node4, gửi request trong mạng nội bộ VPC tới hai Envoy, nên độ trễ đo được phản ánh hệ thống chứ không gồm đường Internet. Mỗi tổ hợp lặp 3 lần; kết quả ghi trung vị, kèm [nhỏ nhất -- lớn nhất] khi các lần lặp chênh lệch đáng kể.
+
+%======================== CHƯƠNG 2 ========================
+\chapter{Kiến trúc và nguyên lý hoạt động}
+
+\section{Kiến trúc và các thành phần}
+Hệ thống có ba đường (Hình~\ref{fig:kien-truc-logic.png}). Đường dữ liệu chở request: client $\rightarrow$ Envoy $\rightarrow$ A $\rightarrow$ B. Đường điều khiển chở cấu hình: các bản sao đăng ký với Consul, control plane đọc Consul, tính trọng số và phát danh sách endpoint kèm trọng số cho A qua xDS. Đường giám sát thu số liệu của mọi thành phần về Prometheus và hiển thị trên Grafana.
+
+\hinh{kien-truc-logic.png}{Kiến trúc logic của hệ thống}
+
+\begin{table}[H]\centering\small
+\caption{Thành phần của hệ thống}\label{tab:thanh-phan}
+\begin{tabularx}{\linewidth}{@{}l l Y c@{}}
+\toprule
+\textbf{Thành phần} & \textbf{Phần mềm} & \textbf{Vai trò} & \textbf{Số bản}\\
+\midrule
+Envoy & Envoy 1.35 & Cổng vào: nhận gRPC, kiểm tra sức khỏe A, chia request vào A & 2\\
+Dịch vụ A & Python, grpcio 1.84 & Điều phối: chọn bản sao B theo trọng số và gọi B; đo độ trễ từng bản sao B & 4\\
+Dịch vụ B & Python, grpcio 1.84 & Xử lý: chờ cố định hoặc tính Fibonacci $O(n)$; tầng so sánh các thuật toán & 4\\
+Consul & Consul 2.1 & Sổ đăng ký dịch vụ; ba voter đồng thuận bằng Raft & 3 server, 1 client\\
+Control plane & Python & Đọc Consul, kiểm tra sức khỏe B, chạy bộ điều khiển trọng số, phát endpoint cho A qua xDS & 2\\
+Giám sát & Prometheus 3.1, Grafana 11.4 & Thu số liệu mỗi 2 giây; hiển thị lưu lượng, phần tải, $\beta$ và trọng số & 1\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Hai bản sao của cùng một thành phần không đặt chung node, và mỗi node chạy một bản sao A, một bản sao B (Hình~\ref{fig:bo-tri-node.png}). Khi mất một node bất kỳ, A và B còn ba bản sao, Consul còn hai trên ba voter.
+
+\hinh{bo-tri-node.png}{Bố trí thành phần trên bốn node EC2}
+
+\section{Luồng xử lý request, phát hiện dịch vụ và chịu lỗi}
+Một request đi qua hai lần cân bằng tải. Ở tầng ngoài, Envoy chọn một bản sao A bằng Round Robin trong số bản sao đang khỏe. Ở tầng trong, A tự chọn bản sao B theo danh sách endpoint và trọng số nhận từ control plane rồi gọi thẳng B, không qua proxy trung gian (mô hình lookaside). Vì gRPC dùng kết nối HTTP/2 kéo dài, hệ thống cân bằng theo từng request ở tầng 7 chứ không theo kết nối.
+
+Mỗi bản sao tự đăng ký với Consul khi khởi động. Mỗi giây, control plane đọc danh sách bản sao B từ Consul bằng truy vấn consistent (đi qua Raft leader) và tự kiểm tra sức khỏe từng B; hai lần lỗi liên tiếp thì rút bản sao khỏi danh sách. Danh sách đã lọc được phát cho A qua luồng ADS của xDS. Khi mất kết nối, A giữ cấu hình hợp lệ gần nhất và tự nối sang control plane còn lại.
+
+Mọi thành phần có ít nhất hai bản sao trên hai node, và ba Consul voter vẫn bầu được leader khi mất một voter. Khi không đọc được Consul quá 15 giây (mất quorum), control plane phát danh sách rỗng và A trả \cmd{UNAVAILABLE} thay vì dùng một danh sách cũ có thể đã sai, tức ưu tiên tính nhất quán theo định lý CAP.
+
+\section{Tác vụ xử lý của dịch vụ B}
+Khi chỉ chờ cố định, thời gian xử lý của B không phụ thuộc tải: không có hàng đợi, và bản sao chậm luôn chậm một lượng như nhau. Để mô phỏng một dịch vụ thật, B có thêm chế độ tính toán trên CPU:
+\[
+F_0 = 0,\quad F_1 = 1,\quad F_{k} = (F_{k-1} + F_{k-2}) \bmod (10^9 + 7).
+\]
+Phép tính dùng vòng lặp, độ phức tạp $O(n)$ thời gian và $O(1)$ bộ nhớ; phép modulo giữ mọi số hạng trong 64 bit, nên mỗi bước có chi phí như nhau. Với $n = 65\,000$, một request tốn khoảng 4,7~ms trên EC2. Request loại nặng tính với $5n$. B trả kết quả $F_n$ trong trailer \cmd{x-work-result} để xác nhận phép tính đã thực hiện.
+
+Phép tính chạy trong một tiến trình worker riêng. Nếu chạy trong luồng xử lý gRPC, GIL của Python sẽ chặn vòng lặp sự kiện, request dồn lại bên trong thư viện gRPC và dịch vụ không đo được thời gian chờ. Với tiến trình riêng, request phải chờ worker rảnh; thời gian chờ này được cộng vào trailer \cmd{x-server-queue-ms}, chính là tín hiệu áp lực hàng đợi mà bộ điều khiển trọng số sử dụng. Chế độ xử lý được khai báo trong mục \cmd{workload} của file spec cụm, ví dụ \cmd{\{"service-b": \{"work\_units": 65000, "cpu\_workers": 1, "delay\_s": 0\}\}}.
+
+\section{Bộ điều khiển trọng số bằng học tăng cường}
+Bộ điều khiển chạy trong control plane. Mỗi cửa sổ 10 giây, nó đọc độ trễ của từng bản sao B do A đo được và tính trọng số
+\[
+w_i \propto \exp\!\left(-\beta\left(\frac{l_i}{l_{\min}} - 1\right)\right),
+\]
+trong đó $l_i$ là độ trễ đại diện của bản sao $i$ (chênh lệch nhỏ hơn sai số đo được coi như bằng 0) và $l_{\min}$ là độ trễ nhỏ nhất. $\beta = 0$ cho trọng số đều, tức Round Robin; $\beta$ càng lớn thì càng nhiều tải được chuyển khỏi bản sao chậm. RL không chọn trọng số từng bản sao mà chỉ chọn $\beta$, nên không gian hành động nhỏ và quyết định dễ giải thích.
+
+\begin{table}[H]\centering\small
+\caption{Thiết kế bộ chọn $\beta$ bằng RL}\label{tab:rl}
+\begin{tabularx}{\linewidth}{@{}l Y@{}}
+\toprule
+\textbf{Thành phần} & \textbf{Thiết kế}\\
+\midrule
+Thuật toán & Bandit có ngữ cảnh, học ngoại tuyến trong mô phỏng (20\,000 episode), đóng băng khi chạy trên cụm, không khám phá\\
+Ngữ cảnh & Độ chênh độ trễ giữa các bản sao (4 mức) $\times$ áp lực hàng đợi (3 mức) = 12 ngữ cảnh\\
+Hành động & Chọn $\beta \in \{0;\ 0{,}5;\ 1;\ 2;\ 4\}$; bắt đầu từ $\beta = 2$, chỉ đổi khi ngữ cảnh giữ nguyên 2 cửa sổ, mỗi lựa chọn giữ ít nhất 5 cửa sổ\\
+Phần thưởng & Mức giảm độ trễ trung bình so với Round Robin, trừ $4\times$ phần lỗi tăng thêm và một phạt nhỏ khi đổi $\beta$\\
+Rào an toàn & Mỗi bản sao giữ ít nhất 5\% tải; trọng số đổi tối đa 10 điểm phần trăm mỗi cửa sổ; telemetry cũ quá 15 giây, thiếu mẫu hoặc trên 10\% lỗi không rõ nguồn thì quay về trọng số đều\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+RL được so sánh với các thuật toán ở Bảng~\ref{tab:thuat-toan}. Đối thủ quan trọng nhất là $\beta$ cố định: cùng công thức, cùng rào an toàn, chỉ khác ở chỗ $\beta$ không được học. Static là Round Robin trên danh sách endpoint tĩnh, làm mốc cho Least Request vốn cũng chạy trên danh sách tĩnh.
+
+\begin{table}[H]\centering\small
+\caption{Các thuật toán được so sánh ở tầng A $\rightarrow$ B}\label{tab:thuat-toan}
+\begin{tabularx}{\linewidth}{@{}l Y l@{}}
+\toprule
+\textbf{Thuật toán} & \textbf{Cách A chọn bản sao B} & \textbf{Phương án}\\
+\midrule
+Round Robin & Lần lượt từng bản sao, trọng số đều, danh sách từ xDS & \cmd{xds}\\
+Static & Round Robin trên danh sách endpoint tĩnh & \cmd{static}\\
+Least Request & Bản sao đang có ít request chưa xong nhất, danh sách tĩnh & \cmd{static-lr}\\
+$\beta$ cố định & Trọng số theo độ trễ, $\beta = 2$ & \cmd{xds-beta}\\
+RL & Trọng số theo độ trễ, $\beta$ do bandit chọn & \cmd{xds-rl}\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+%======================== CHƯƠNG 3 ========================
+\chapter{Cài đặt, cấu hình và sử dụng}
+
+\section{Chuẩn bị hạ tầng đám mây}
+Tạo bốn máy ảo EC2 chạy Ubuntu trong cùng VPC và subnet, gắn chung một Security Group và cặp khóa SSH (Hình~\ref{fig:ec2-security-group.png}). Security Group mở cổng 22 cho IP người quản trị, cổng 80 cho client (Envoy nhận gRPC), và các cổng nội bộ cho chính Security Group đó: Consul 8300--8301, 8500; xDS 18000; bản sao 50101--50399; số liệu 9100, 9200, 9201, 9901. Grafana không mở ra Internet mà được xem qua đường hầm SSH.
+
+\hinh{ec2-security-group.png}{Bốn máy ảo EC2 và các rule của Security Group}
+
+Trên máy quản trị (Python 3.11 trở lên, OpenSSH), tải mã nguồn, cài môi trường và chạy bộ kiểm tra:
+\begin{enumerate}
+  \item \cmd{git clone https://github.com/khoatuan2006-eng/NT533.git}
+  \item \cmd{cd NT533; python -m venv .venv}
+  \item \cmd{.\textbackslash.venv\textbackslash Scripts\textbackslash python.exe -m pip install -e ".[dev]"}
+  \item \cmd{.\textbackslash.venv\textbackslash Scripts\textbackslash python.exe scripts/check\_quality.py}
+\end{enumerate}
+Sau đó tạo file \cmd{configs/ssh-config.aws-new}, mỗi node một mục \cmd{Host} theo IP public, với \cmd{User ubuntu} và \cmd{IdentityFile} trỏ tới khóa \cmd{.pem}.
+
+\section{Triển khai cụm}
+Cụm được mô tả bằng một file spec: IP của từng node, số bản sao mỗi dịch vụ trên từng node, node nào chạy Consul server, control plane và Envoy, cùng chế độ xử lý của B. \cmd{configs/cluster.aws-4node-4a4b.json} dùng chế độ chờ cố định; \cmd{configs/cluster.aws-4node-4a4b-cpu.json} dùng chế độ tính Fibonacci. Triển khai gồm bốn lệnh: \cmd{render} sinh cấu hình cho từng node và kiểm tra tính hợp lệ; \cmd{bundle} đóng gói mã nguồn và cấu hình kèm mã SHA-256; \cmd{deploy} chạy song song trên bốn node, cài Docker nếu thiếu, build image và khởi động container; \cmd{verify} kiểm tra container, số Consul voter và các cổng giữa các node.
+
+\begin{enumerate}
+  \item \cmd{python scripts/multihost.py render --spec <spec> --output results/cluster}
+  \item \cmd{python scripts/multihost.py bundle --cluster results/cluster --output results/release.tar.gz}
+  \item \cmd{python scripts/multihost.py deploy --spec <spec> --ssh-config configs/ssh-config.aws-new --key <khóa.pem> --archive results/release.tar.gz}
+  \item \cmd{python scripts/multihost.py verify --spec <spec> --ssh-config configs/ssh-config.aws-new --key <khóa.pem>}
+\end{enumerate}
+
+\cmd{verify} in ``Sẵn sàng'' khi mọi kiểm tra đạt (Hình~\ref{fig:verify.png}). Bộ giám sát được dựng bằng script \cmd{deploy/monitoring/run-grafana-on-node4.ps1}: cài node\_exporter trên bốn node, chạy Prometheus và Grafana trên node4 (Hình~\ref{fig:giam-sat.png}).
+
+\hinh[0.85]{verify.png}{Kết quả \cmd{multihost.py verify} báo ``Sẵn sàng'' cho bốn node}
+\hinh[0.75]{giam-sat.png}{Kết quả dựng bộ giám sát Prometheus và Grafana}
+
+\section{Chọn thuật toán, gửi request và theo dõi}
+Thuật toán ở tầng A $\rightarrow$ B được đổi khi cụm đang chạy; lệnh chỉ khởi động lại các container cần đổi. Trong phần này, \cmd{labenv} là viết tắt của \cmd{python scripts/labenv.py --env results/cluster/lab.json}.
+\begin{itemize}
+  \item Đổi thuật toán: \cmd{labenv up --variant xds-rl} (hoặc \cmd{xds}, \cmd{static}, \cmd{static-lr}, \cmd{xds-beta}).
+  \item Gây chậm cố định một bản sao: \cmd{labenv degrade-instance b-2 --delay-ms 50}.
+  \item Giới hạn CPU một bản sao: \cmd{labenv limit-cpu b-2 --cpus 0.5}.
+  \item Gỡ mọi sự cố: \cmd{labenv heal}.
+\end{itemize}
+Chương trình \cmd{demo\_client.py} gửi request với tốc độ cố định tới cả hai Envoy và in với mỗi request: Envoy đã nhận, bản sao A và B đã phục vụ, độ trễ. Grafana được xem tại \cmd{http://localhost:13000} sau khi mở đường hầm SSH tới node4:
+\begin{enumerate}
+  \item \cmd{python scripts/demo\_client.py --targets <IP node1>:80 <IP node2>:80 --rate 60}
+  \item \cmd{ssh -i <khóa.pem> -N -L 13000:127.0.0.1:3000 ubuntu@<IP node4>}
+\end{enumerate}
+Bảng Grafana hiển thị lưu lượng, độ trễ, trạng thái Envoy và Consul, tài nguyên từng node, phần tải của từng bản sao B, $\beta$ đang áp dụng và trọng số control plane giao cho từng B. Bộ điều khiển cần ít nhất 3 mẫu độ trễ mỗi bản sao trong một cửa sổ, nên tốc độ gửi nên từ khoảng 60 request/giây trở lên.
+
+\section{Kịch bản trình diễn}
+Buổi trình diễn tập trung vào nguyên lý chia tải và cách bộ điều khiển trọng số né bản sao chậm (Bảng~\ref{tab:demo}).
+
+\begin{table}[H]\centering\small
+\caption{Các bước trình diễn}\label{tab:demo}
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{4.6cm} Y >{\raggedright\arraybackslash}p{3.3cm}@{}}
+\toprule
+\textbf{Bước và thao tác} & \textbf{Quan sát} & \textbf{Nguyên lý minh họa}\\
+\midrule
+1. \cmd{verify}; \cmd{labenv up --variant xds}; chạy \cmd{demo\_client.py} & Mỗi dòng đổi Envoy, A, B; Grafana: mỗi B khoảng 25\% & Cân bằng tải hai tầng, lookaside\\
+2. \cmd{labenv degrade-instance b-2 --delay-ms 200} & b-2 vẫn nhận 25\%, request qua b-2 chậm thêm khoảng 200~ms & Kiểm tra sức khỏe không phát hiện bản sao chậm\\
+3. \cmd{labenv up --variant xds-beta} & Trong khoảng một phút, phần của b-2 giảm còn khoảng 5--7\% & Chia tải theo độ trễ\\
+4. \cmd{labenv up --variant xds-rl} & Panel $\beta$ và trọng số; b-2 giữ quanh mức sàn 5\% & RL chọn $\beta$ theo ngữ cảnh\\
+5. \cmd{labenv stop b-3}, sau đó \cmd{start b-3} & b-3 bị rút khỏi danh sách, request vẫn được phục vụ & Phát hiện dịch vụ qua Consul và xDS\\
+6. \cmd{labenv heal}; \cmd{labenv up --variant xds} & Tải chia đều trở lại & Trở về trạng thái ban đầu\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+%======================== CHƯƠNG 4 ========================
+\chapter{Đánh giá thực nghiệm}
+
+\section{Phương pháp đo}
+Bộ phát tải \cmd{run\_load.py} chạy trên node4 và gửi gRPC tới hai Envoy qua mạng nội bộ VPC. Mỗi lượt dùng hồ sơ tải tăng bậc gồm ba bậc, mỗi bậc 60 giây, sau 90 giây khởi động không tính vào kết quả để bộ điều khiển ổn định. Bảng~\ref{tab:kich-ban} liệt kê các bài đo; các bài so sánh thuật toán chạy đủ năm thuật toán, mỗi tổ hợp 3 lần lặp.
+
+\begin{table}[H]\centering\small
+\caption{Các bài đo}\label{tab:kich-ban}
+\begin{tabularx}{\linewidth}{@{}l l l Y@{}}
+\toprule
+\textbf{Bài} & \textbf{Chế độ B} & \textbf{Sự cố và tải} & \textbf{Câu hỏi}\\
+\midrule
+E0 & Fibonacci & Không; 100--700 RPS, mỗi mức 60~s & Năng lực của cụm và tầng bão hòa đầu tiên\\
+E1 & Chờ 5~ms & b-2 chậm thêm 50~ms; 200/400/800 RPS & Thuật toán nào né bản sao chậm cố định tốt nhất\\
+E2 & Fibonacci & Không; 120/240/480 RPS & Chia tải theo độ trễ có gây hại khi các bản sao như nhau\\
+E3 & Fibonacci & b-2 giới hạn 0,5 vCPU; 120/240/480 RPS & Thuật toán nào xử lý bản sao yếu dần theo tải\\
+E4 & Fibonacci & 10\% request nặng ($5n$); 120/240/480 RPS & Ảnh hưởng của thời gian xử lý thay đổi theo request\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Một lượt \emph{hợp lệ} khi bộ phát tải giữ đúng lịch gửi và không bỏ request; lượt hợp lệ \emph{đạt} khi tỷ lệ lỗi không quá 1\%, goodput ít nhất 98\% số request đã lên lịch và P99 dưới 3 giây. Cả 75 lượt của E1--E4 đều hợp lệ, độ trễ lịch gửi có trung vị 0,6~ms và 99\% dưới 1,2~ms. Các chỉ số được báo cáo gồm tỷ lệ lỗi, độ trễ P50, P95, P99 và phần tải vào b-2. Ở E1, khoảng 5\% request vẫn đi qua bản sao chậm do mức sàn 5\%, đúng ngay ngưỡng P95, nên bài này dùng độ trễ trung bình, P90 và tỷ lệ request chậm hơn 50~ms.
+
+\section{Năng lực và khả năng chịu lỗi của cụm}
+Ở chế độ Fibonacci, cụm phục vụ không lỗi tới 600 RPS (P95 45,6~ms, P99 67,0~ms). Ở 700 RPS, 2,78\% request bị từ chối với mã \cmd{RESOURCE\_EXHAUSTED} và P95 tăng lên 682~ms (Hình~\ref{fig:e0-nang-luc.png}). Tại 600 RPS, mỗi container B dùng 75,7--92,0\% một lõi, trong khi A dùng 14,7--17,3\%, Envoy 9,8--10,7\%, control plane dưới 1\% và Consul dưới 2,2\%. Như vậy B là tầng bão hòa đầu tiên, đúng với vai trò tầng xử lý. Các bài E2--E4 dùng đỉnh 480 RPS, tức 80\% năng lực.
+
+\hinh[0.85]{e0-nang-luc.png}{Độ trễ theo tải đặt ở chế độ Fibonacci (E0)}
+
+Ở chế độ chờ cố định, B gần như không tốn CPU nên năng lực cao hơn: cụm phục vụ ổn định 1\,200 RPS trong 5 phút (360\,000/360\,000 request thành công) và 1\,500 RPS trong bốn lượt 60 giây không lỗi, CPU mỗi node dưới 40\%.
+
+Về chịu lỗi, khi dừng Consul leader trong lúc client gửi 20 request mỗi giây, cả 5 lượt đều không gián đoạn: 11\,000/11\,000 request thành công, nhờ hai voter còn lại bầu leader mới và control plane đọc Consul từ server khác.
+
+\section{Bản sao chậm cố định}
+Khi các bản sao đều khỏe, mọi thuật toán cho độ trễ trung bình 13,4--13,5~ms và phần tải 24,3--25,8\% mỗi bản sao; bộ điều khiển không làm lệch tải khi không cần. Khi gói tin trả lời của b-2 bị trễ thêm 50~ms, kết quả như Bảng~\ref{tab:e1}. Mọi lượt đều không lỗi.
+
+\begin{table}[H]\centering\small
+\caption{Bản sao b-2 chậm thêm 50~ms (E1), trung vị 3 lần lặp}\label{tab:e1}
+\begin{tabularx}{\linewidth}{@{}l R R R R R R@{}}
+\toprule
+\textbf{Thuật toán} & \textbf{b-2 (\%)} & \textbf{b-1, b-3, b-4 (\%)} & \textbf{Trung bình (ms)} & \textbf{P50 (ms)} & \textbf{P90 (ms)} & \textbf{> 50 ms (\%)}\\
+\midrule
+Round Robin & 25,0 & 25,0 & 26,0 & 13,7 & 63,5 & 25,0\\
+Static & 25,0 & 25,0 & 25,9 & 13,6 & 63,5 & 25,0\\
+Least Request & 12,1 & 29,3 & 19,4 & 13,4 & 62,9 & 12,1\\
+$\beta$ cố định & 5,1 & 31,2--32,1 & 16,0 & 13,3 & 14,4 & 5,1\\
+RL & 5,0 & 30,9--32,6 & 15,9 & 13,4 & 14,4 & 5,0\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Round Robin vẫn gửi 25\% request vào bản sao chậm. $\beta$ cố định và RL nhận ra b-2 qua độ trễ đo ở A và giảm phần của nó về mức sàn 5\%, nên độ trễ trung bình giảm từ 26,0~ms xuống 15,9--16,0~ms và 90\% request hoàn thành trong 14,4~ms. Least Request chỉ giảm phần của b-2 về 12,1\%, vì nó chỉ thấy độ trễ gián tiếp qua số request đang chờ, vốn chênh lệch ít khi tải chưa cao. RL cho kết quả tương đương $\beta$ cố định: khi bản sao chậm rõ rệt và ổn định, mọi $\beta$ lớn đều đưa bản sao đó về mức sàn.
+
+Hình~\ref{fig:grafana-phan-tai.png} và~\ref{fig:grafana-trong-so.png} ghi lại một lượt minh họa trên Grafana ở 300 request/giây, với b-2 chậm thêm 200~ms. Khi chuyển từ Round Robin sang $\beta$ cố định, phần của b-2 giảm từ 25\% còn khoảng 5--7\% trong khoảng một phút và RL giữ ở mức đó; khi b-3 cũng chậm, phần của b-3 giảm còn khoảng 5\%, b-1 và b-4 nhận khoảng 44\% mỗi bản sao. Phần tải thực tế bám theo trọng số control plane phát cho A.
+
+\hinh[0.9]{grafana-phan-tai.png}{Tỷ lệ request A gửi tới từng bản sao B trong lượt minh họa}
+\hinh[0.9]{grafana-trong-so.png}{Trọng số control plane giao cho từng bản sao B trong lượt minh họa}
+
+\section{Dịch vụ tính toán trên CPU}
+
+\subsection{Các bản sao như nhau}
+Khi không có sự cố (E2), mọi lượt đều đạt và không lỗi (Bảng~\ref{tab:e2}). Các thuật toán chênh nhau vài mili giây; $\beta$ cố định và RL có phần đuôi P99 dài hơn Round Robin 9--12~ms do trọng số dao động nhẹ quanh mức đều, nhưng không gây lỗi.
+
+\begin{table}[H]\centering\small
+\caption{Các bản sao như nhau (E2), trung vị 3 lần lặp}\label{tab:e2}
+\begin{tabularx}{\linewidth}{@{}l R R R R R@{}}
+\toprule
+\textbf{Thuật toán} & \textbf{Đạt} & \textbf{P50 (ms)} & \textbf{P95 (ms)} & \textbf{P99 (ms)} & \textbf{b-2 (\%)}\\
+\midrule
+Round Robin & 3/3 & 14,2 & 19,1 & 20,9 & 25,0\\
+Static & 3/3 & 15,4 & 23,8 & 25,9 & 25,0\\
+Least Request & 3/3 & 13,6 & 19,9 & 22,1 & 25,0\\
+$\beta$ cố định & 3/3 & 13,6 & 22,2 & 29,7 & 23,5\\
+RL & 3/3 & 13,6 & 23,5 & 33,1 & 21,6\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Bản sao yếu dần theo tải}
+Ở E3, b-2 chỉ còn 0,5 vCPU nên năng lực của nó bằng khoảng một nửa các bản sao khác. Ở hai bậc đầu, mọi thuật toán đều có P95 khoảng 15~ms. Ở bậc 480 RPS, phần tải 25\% vượt năng lực của b-2, request xếp hàng tại b-2 và độ trễ tăng vọt (Bảng~\ref{tab:e3}, Hình~\ref{fig:e3-e4-p95-theo-bac.png}).
+
+\begin{table}[H]\centering\small
+\caption{b-2 giới hạn 0,5 vCPU (E3), trung vị [nhỏ nhất -- lớn nhất] của 3 lần lặp}\label{tab:e3}
+\begin{tabularx}{\linewidth}{@{}l c R R R R R@{}}
+\toprule
+\textbf{Thuật toán} & \textbf{Đạt} & \textbf{Lỗi (\%)} & \textbf{P95 (ms)} & \textbf{P99 (ms)} & \textbf{P95 ở 480 RPS (ms)} & \textbf{b-2 (\%)}\\
+\midrule
+Round Robin & 0/3 & 3,59 & 1\,126 & 1\,169 & 1\,143 & 22,2\\
+Static & 0/3 & 3,41 & 1\,110 & 1\,156 & 1\,119 & 22,4\\
+Least Request & 3/3 & 0 & 27 & 61 & 49 & 21,8\\
+$\beta$ cố định & 3/3 & 0,45 & 522 [212--563] & 1\,090 & 1\,004 & 18,9\\
+RL & 3/3 & 0,21 & 69 [63--326] & 1\,007 & 510 & 17,8\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Round Robin và Static không đạt ở cả ba lần lặp: ở bậc cao nhất, 6,0--6,3\% request bị từ chối với mã \cmd{RESOURCE\_EXHAUSTED} khi hàng đợi đầy. Least Request đạt kết quả tốt nhất và ổn định nhất (P95 27~ms ở cả ba lần lặp) dù vẫn gửi khoảng 22\% tải vào b-2: số request đang chờ tại b-2 tăng ngay khi b-2 bắt đầu quá tải, nên mỗi request mới được đưa sang bản sao khác mà không cần chờ một cửa sổ đo. $\beta$ cố định và RL đều đạt nhờ giảm phần của b-2 xuống 17--19\%, nhưng bộ điều khiển chỉ cập nhật mỗi 10 giây và mỗi lần đổi tối đa 10 điểm phần trăm, nên trong lúc tải vừa tăng, hàng đợi tại b-2 vẫn kịp kéo dài tới khoảng một giây; P99 của cả hai vì vậy vẫn quanh 1~giây. RL có P95 thấp hơn $\beta$ cố định ở hai trên ba lần lặp (trung vị 69 so với 522~ms), phù hợp với việc RL sử dụng thêm tín hiệu áp lực hàng đợi; tuy nhiên độ dao động giữa các lần lặp lớn, nên với 3 lần lặp, khác biệt này mới là xu hướng.
+
+\hinh[0.98]{e3-e4-p95-theo-bac.png}{P95 theo bậc tải ở E3 và E4, trung vị 3 lần lặp (Round Robin và Static gần như trùng nhau)}
+
+\subsection{Request có độ nặng khác nhau}
+Ở E4, 10\% request tính với $5n$, các bản sao vẫn như nhau. Mọi lượt đều đạt toàn hồ sơ (Bảng~\ref{tab:e4}).
+
+\begin{table}[H]\centering\small
+\caption{10\% request nặng (E4), trung vị [nhỏ nhất -- lớn nhất] của 3 lần lặp}\label{tab:e4}
+\begin{tabularx}{\linewidth}{@{}l c R R R R@{}}
+\toprule
+\textbf{Thuật toán} & \textbf{Đạt} & \textbf{Lỗi (\%)} & \textbf{P95 (ms)} & \textbf{P99 (ms)} & \textbf{P95 ở 480 RPS (ms)}\\
+\midrule
+Round Robin & 3/3 & 0 & 66 & 105 & 78\\
+Static & 3/3 & 0 & 64 & 103 & 77\\
+Least Request & 3/3 & 0 & 52 & 68 & 56\\
+$\beta$ cố định & 3/3 & 0,25 & 137 [101--644] & 645 & 252\\
+RL & 3/3 & 0,15 & 311 [167--609] & 591 & 457\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Least Request lại tốt nhất, vì một bản sao đang xử lý request nặng có nhiều request chờ hơn và tạm thời nhận ít request mới hơn. $\beta$ cố định và RL kém hơn cả Round Robin. Trong một cửa sổ 10 giây, bản sao nào ngẫu nhiên nhận nhiều request nặng hơn sẽ có độ trễ trung bình cao hơn; bộ điều khiển coi đó là bản sao chậm và dồn tải sang các bản sao còn lại, trong khi cụm đang chạy ở 80\% năng lực, nên chính các bản sao này bị quá tải. RL kém hơn $\beta$ cố định ở bài này, phù hợp với việc mô hình được học trong mô phỏng có bản sao chậm ổn định: độ chênh độ trễ lớn được hiểu là có bản sao chậm thật, dẫn tới lựa chọn $\beta$ cao và khuếch đại dao động.
+
+\section{Thảo luận}
+Bảng~\ref{tab:tong-hop} tóm tắt thuật toán phù hợp với từng tình huống.
+
+\begin{table}[H]\centering\small
+\caption{Thuật toán phù hợp theo tình huống}\label{tab:tong-hop}
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{3.6cm} >{\raggedright\arraybackslash}p{3.2cm} Y@{}}
+\toprule
+\textbf{Tình huống} & \textbf{Tốt nhất} & \textbf{Nguyên nhân}\\
+\midrule
+Các bản sao như nhau & Tương đương & Không thuật toán nào gây lỗi; chia tải theo độ trễ có đuôi dài hơn vài mili giây\\
+Bản sao chậm cố định & $\beta$ cố định, RL & Nhìn độ trễ của toàn cụm, đưa bản sao chậm về mức sàn 5\%\\
+Bản sao yếu dần theo tải & Least Request; RL thứ hai & Quyết định theo từng request phản ứng ngay khi hàng đợi tăng; RL tận dụng tín hiệu hàng đợi tốt hơn $\beta$ cố định\\
+Request có độ nặng khác nhau & Least Request & Độ trễ trung bình theo cửa sổ không phân biệt bản sao chậm với request nặng\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Hai cách tiếp cận bổ sung cho nhau. Bộ điều khiển trọng số quyết định theo cửa sổ 10 giây với thông tin của toàn cụm, phát hiện tốt bản sao chậm ổn định và đi kèm phát hiện dịch vụ, kiểm tra sức khỏe, cơ chế an toàn khi mất Consul. Least Request quyết định theo từng request với thông tin cục bộ của mỗi client, phản ứng nhanh với hàng đợi nhưng chỉ phản ánh độ trễ một cách gián tiếp. Khi cụm chạy gần năng lực, tốc độ phản ứng quan trọng hơn độ chính xác của ước lượng độ trễ.
+
+\section{Kết luận, hạn chế và hướng phát triển}
+\textbf{Kết luận.} Nhóm đã triển khai hệ thống cân bằng tải phân tán hai tầng cho dịch vụ gRPC trên bốn máy ảo AWS, có phát hiện dịch vụ bằng Consul và xDS, chịu được lỗi mất Consul leader và được giám sát bằng Prometheus, Grafana. Dịch vụ xử lý có thêm tác vụ tính toán $O(n)$ trên CPU với hàng đợi đo được. Khi một bản sao chậm nhưng vẫn qua kiểm tra sức khỏe, chia tải theo độ trễ giảm phần tải của nó từ 25\% xuống 5\% và giảm độ trễ trung bình từ 26,0 xuống 15,9~ms, tốt hơn Least Request (12,1\%) và Round Robin. Khi bản sao yếu dần theo tải, Round Robin không đạt, còn chia tải theo độ trễ và Least Request đều đạt; Least Request cho độ trễ thấp nhất và RL có xu hướng tốt hơn $\beta$ cố định. Khi thời gian xử lý thay đổi theo request, chia tải theo độ trễ trung bình làm tăng độ trễ so với Round Robin.
+
+\textbf{Hạn chế.} Mỗi tổ hợp chỉ lặp 3 lần, chưa đủ để khẳng định khác biệt giữa RL và $\beta$ cố định ở E3 và E4. Bộ phát tải chạy chung node4 với một bản sao A và một bản sao B, nên năng lực đo được ở E0 có thể thấp hơn thực tế. Mô hình RL học ngoại tuyến rồi đóng băng, không tự thích nghi với tình huống khác với mô phỏng. Bộ điều khiển phản ứng theo cửa sổ 10 giây và không phân biệt bản sao chậm với request nặng.
+
+\textbf{Hướng phát triển.} Kết hợp hai cách tiếp cận: control plane phát trọng số theo độ trễ, còn A chọn bản sao bằng Least Request có trọng số, để vừa né bản sao chậm ổn định vừa phản ứng ngay với hàng đợi. Làm mượt độ trễ qua nhiều cửa sổ và bỏ qua chênh lệch nhỏ để tránh khuếch đại dao động. Huấn luyện lại RL với dữ liệu có tải CPU và request nặng, hoặc cho học trực tuyến có giới hạn. Dùng máy phát tải riêng và tăng số lần lặp để kiểm định thống kê khác biệt giữa các thuật toán.
+
+%======================== TÀI LIỆU ========================
+\chapter*{TÀI LIỆU THAM KHẢO}
+\addcontentsline{toc}{chapter}{TÀI LIỆU THAM KHẢO}
+\begin{enumerate}[label={[\arabic*]},leftmargin=*]
+  \item D. Ongaro, J. Ousterhout. \emph{In Search of an Understandable Consensus Algorithm (Raft)}. USENIX Annual Technical Conference, 2014.
+  \item E. Brewer. \emph{CAP Twelve Years Later: How the ``Rules'' Have Changed}. IEEE Computer, 45(2), 2012.
+  \item R. S. Sutton, A. G. Barto. \emph{Reinforcement Learning: An Introduction}, 2nd ed. MIT Press, 2018 (chương 2: multi-armed bandits).
+  \item gRPC Authors. gRPC documentation: xDS, Health Checking Protocol, Deadlines. \url{https://grpc.io/docs/}
+  \item Envoy Project. Envoy Proxy documentation: health checking, load balancing. \url{https://www.envoyproxy.io/docs}
+  \item HashiCorp. Consul documentation: consensus protocol, health checks, HTTP API. \url{https://developer.hashicorp.com/consul/docs}
+  \item Amazon Web Services. Amazon EC2 User Guide: security groups. \url{https://docs.aws.amazon.com/ec2/}
+  \item Docker. \emph{docker container update}: CPU limits. \url{https://docs.docker.com/reference/cli/docker/container/update/}
+  \item Linux man-pages. tc-netem(8): network emulator.
+  \item gRPC Authors. A58: Client-side Weighted Round Robin LB Policy. \url{https://github.com/grpc/proposal/blob/master/A58-client-side-weighted-round-robin-lb-policy.md}
+  \item gRPC Authors. A51: Custom Backend Metrics Support. \url{https://github.com/grpc/proposal/blob/master/A51-custom-backend-metrics.md}
+\end{enumerate}
+
+\section*{LINK GITHUB}
+\addcontentsline{toc}{chapter}{LINK GITHUB}
+\url{https://github.com/khoatuan2006-eng/NT533}
+
+\end{document}

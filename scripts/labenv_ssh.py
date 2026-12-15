@@ -41,6 +41,22 @@ CHAIN = "LABFAULT"
 LOCK_PATH = "/var/tmp/loadbalance-lab.lock"
 
 
+def uncap_cpus(project: str, docker: str = "sudo docker") -> str:
+    """Shell that lifts a limit-cpu cap from every container of the lab.
+
+    A cap is lifted by raising it to the whole machine (nproc CPUs): `docker update --cpus 0`
+    is not relied on to clear a quota. Containers never capped are left untouched.
+    """
+    listing = f"{docker} ps -q --filter label=com.docker.compose.project={shlex.quote(project)}"
+    return (
+        "full=$(($(nproc) * 1000000000)); "
+        f"for id in $({listing}); do "
+        f"cap=$({docker} inspect -f '{{{{.HostConfig.NanoCpus}}}}' $id); "
+        '[ "$cap" = 0 ] || [ "$cap" = "$full" ] || '
+        f"{docker} update --cpus $(nproc) $id >/dev/null; done"
+    )
+
+
 class LabBusy(RuntimeError):
     """Another team member holds the cluster."""
 
@@ -381,8 +397,23 @@ class SshLab:
         script.append(self._expire("sudo tc qdisc del dev $dev root; sudo tc qdisc del dev lo root"))
         self.ssh(node, "\n".join(script))
 
+    def limit_cpu(self, instance: str, *, cpus: float) -> None:
+        """Cap the CPU one instance may use (docker update, the container keeps running).
+
+        Unlike a packet delay, a CPU cap makes the instance slower the more work it gets:
+        requests queue for its CPU worker, so its latency grows with its share of the load.
+        """
+        if not 0 < cpus <= 64:
+            raise ValueError("cpus must be in (0, 64]")
+        if instance not in self.services:
+            raise ValueError(f"unknown lab service: {instance}")
+        node, remote = self.services[instance]
+        self.ssh(
+            node, f"set -e\nsudo docker update --cpus {float(cpus)} $({self._compose(node)} ps -q {remote})"
+        )
+
     def heal(self) -> None:
-        """Remove every partition and degradation; safe to call when none is active."""
+        """Remove every partition, degradation and CPU cap; safe to call when none is active."""
         peers = {
             name: next(info["ip"] for other, info in self.nodes.items() if other != name)
             for name in self.nodes
@@ -394,7 +425,8 @@ class SshLab:
                 f"sudo iptables -F {CHAIN} 2>/dev/null\n"
                 f"dev=$(ip -o route get {peers[node]} | sed -n 's/.* dev \\([^ ]*\\).*/\\1/p')\n"
                 'sudo tc qdisc del dev "$dev" root 2>/dev/null\n'
-                "sudo tc qdisc del dev lo root 2>/dev/null\ntrue"
+                "sudo tc qdisc del dev lo root 2>/dev/null\n"
+                f"{uncap_cpus(self.project)}\ntrue"
             )
             try:
                 self.ssh(node, script)

@@ -1,0 +1,52 @@
+{
+  "schema_version": 2,
+  "run_id": "73722f35ac4f4b5597347c65eaa1e633",
+  "started_unix_s": 1797342669.5220191,
+  "python": "3.12.3",
+  "grpc": "1.84.0",
+  "parameters": {
+    "address": "172.31.20.204:80",
+    "output": "results/e0-e4-20261215-1441/E1/slow-b2-xds-beta-profile-step-upx2-r3.json",
+    "mode": "lab",
+    "entry": "service-a",
+    "workload": "light",
+    "heavy_share": 0,
+    "rate": 466.6666666666667,
+    "duration": 180.0,
+    "timeout": 3,
+    "ready_timeout": 30,
+    "max_inflight": 512,
+    "warmup": 100,
+    "fault_at": null,
+    "stable_window": 5,
+    "profile": "100:60,200:60,400:60 x2"
+  },
+  "completion_elapsed_s": 180.04960669100183,
+  "raw": "results/e0-e4-20261215-1441/E1/slow-b2-xds-beta-profile-step-upx2-r3.jsonl",
+  "summary": {
+    "scheduled": 84000,
+    "attempted": 84000,
+    "successful": 84000,
+    "codes": {
+      "OK": 84000
+    },
+    "successful_rps_offered_window": 466.6666666666667,
+    "successful_rps_elapsed": 466.53840229528896,
+    "failure_fraction_including_generator_drops": 0.0,
+    "rpc_error_fraction": 0.0,
+    "valid_load": true,
+    "success_latency_ms": {
+      "p50": 13.344404000235954,
+      "p95": 62.48256599792512,
+      "p99": 63.73201500173309
+    },
+    "all_rpc_latency_ms": {
+      "p50": 13.344404000235954,
+      "p95": 62.48256599792512,
+      "p99": 63.73201500173309
+    },
+    "schedule_lag_ms_p99": 1.1554100015160884,
+    "observed_recovery_s": null,
+    "recovery_stable_window_s": 5
+  }
+}

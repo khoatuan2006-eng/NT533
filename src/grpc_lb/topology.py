@@ -9,6 +9,9 @@ import re
 from dataclasses import dataclass
 from pathlib import Path
 
+# About 1.7 s of CPU per request on a laptop: far beyond any sensible setting.
+MAX_WORK_UNITS = 10_000_000
+
 
 @dataclass(frozen=True)
 class ServiceConfig:
@@ -21,6 +24,9 @@ class ServiceConfig:
     timeout_s: float = 5
     heavy_multiplier: float = 5
     failure_rate: float = 0
+    # CPU work per request (see workload.py): Fibonacci steps, and how many may run at once.
+    work_units: int = 0
+    cpu_workers: int = 1
 
 
 def split_endpoint(address: str) -> tuple[str, int]:
@@ -81,6 +87,12 @@ def validate(services: dict[str, ServiceConfig]) -> list[str]:
             raise ValueError("Heavy workload delay must be finite")
         if not _number(cfg.failure_rate) or not 0 <= cfg.failure_rate <= 1:
             raise ValueError("Failure rate must be between 0 and 1")
+        if type(cfg.work_units) is not int or not 0 <= cfg.work_units <= MAX_WORK_UNITS:
+            raise ValueError(f"work_units must be an integer 0..{MAX_WORK_UNITS}")
+        if cfg.work_units * cfg.heavy_multiplier > MAX_WORK_UNITS * 100:
+            raise ValueError("Heavy CPU work is too large")
+        if type(cfg.cpu_workers) is not int or not 1 <= cfg.cpu_workers <= 64:
+            raise ValueError("cpu_workers must be an integer 1..64")
         if not isinstance(cfg.dependencies, (list, tuple)) or any(
             not _identifier(d) for d in cfg.dependencies
         ):

@@ -29,6 +29,9 @@ class RunningService:
     async def close(self) -> None:
         # Exit stacks attempt every cleanup even if an earlier one fails.
         async with AsyncExitStack() as cleanup:
+            # Runs last: requests drain before the CPU workers stop.
+            if self.handler is not None:
+                cleanup.callback(self.handler.close)
             for pool in self.pools.values():
                 cleanup.push_async_callback(pool.close)
             cleanup.push_async_callback(self.server.stop, 2)
@@ -62,6 +65,7 @@ async def start_service(
         static_policy=static_policy,
     )
     pools: dict[str, Pool] = {}
+    handler = None
     # Admission belongs to Execute so health probes remain available under load.
     # Refuse a duplicate listener rather than silently sharing the endpoint.
     server = grpc.aio.server(options=(("grpc.so_reuseport", 0),))
@@ -93,6 +97,8 @@ async def start_service(
         return RunningService(server, checker, port, pools, handler)
     except BaseException:
         async with AsyncExitStack() as cleanup:
+            if handler is not None:
+                cleanup.callback(handler.close)
             for pool in pools.values():
                 cleanup.push_async_callback(pool.close)
             await server.stop(0)

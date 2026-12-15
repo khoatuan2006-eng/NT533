@@ -59,14 +59,14 @@ testpaths = ["tests"]
 #       -I api \
 #       --python_out=src/grpc_lb/generated \
 #       --grpc_python_out=src/grpc_lb/generated \
-#       api/workload.proto
+#       api/processing.proto
 #
-# Sau khi sinh: workload_pb2_grpc.py sẽ có GRPC_GENERATED_VERSION='1.84.0'
+# Sau khi sinh: processing_pb2_grpc.py sẽ có GRPC_GENERATED_VERSION='1.84.0'
 # phù hợp với grpcio==1.84.0 đã khai báo ở trên.
 [tool.grpc]
 proto_dir = "api"
 out_dir = "src/grpc_lb/generated"
-proto_files = ["workload.proto", "processing.proto"]
+proto_files = ["processing.proto"]
 
 [tool.ruff]
 target-version = "py311"

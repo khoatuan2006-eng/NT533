@@ -94,6 +94,9 @@ class ClusterSpec:
     envoy_access_log: str = "all"
     address: str = ""
     ssh_config: str = ""
+    # Per-service workload overrides written into topology.json, e.g.
+    # {"service-b": {"work_units": 30000, "cpu_workers": 1, "delay_s": 0}}.
+    workload: dict[str, dict] = field(default_factory=dict)
 
     @classmethod
     def three_nodes(cls, addresses: list[str], ingress_port: int = 80) -> ClusterSpec:
@@ -113,7 +116,7 @@ class ClusterSpec:
         known = {
             "schema_version", "nodes", "consul_servers", "controlplanes", "ingress", "ingress_port",
             "envoy_concurrency", "concurrency", "request_log", "envoy_access_log", "address", "ssh_config",
-            "comment",
+            "workload", "comment",
         }  # fmt: skip
         if not isinstance(raw, dict) or raw.get("schema_version") != 1 or set(raw) - known:
             raise ValueError(f"spec needs schema_version 1 and only these keys: {', '.join(sorted(known))}")
@@ -152,6 +155,7 @@ class ClusterSpec:
             raw.get("envoy_access_log", "all"),
             raw.get("address", ""),
             raw.get("ssh_config", ""),
+            dict(raw.get("workload", {})),
         )
         spec.validate()
         return spec
@@ -199,6 +203,12 @@ class ClusterSpec:
         for service, value in self.concurrency.items():
             if service not in counts or type(value) is not int or not 1 <= value <= 10_000:
                 raise ValueError("concurrency maps service-a/b/c to 1..10000")
+        for service, values in self.workload.items():
+            if service not in counts or not isinstance(values, dict) or not values:
+                raise ValueError("workload maps service-a/b/c to an object of settings")
+            unknown = set(values) - WORKLOAD_KEYS
+            if unknown:
+                raise ValueError(f"workload.{service}: only {', '.join(sorted(WORKLOAD_KEYS))} are allowed")
 
     def placement(self) -> dict[str, list[tuple[str, str, int]]]:
         result = {}
@@ -253,7 +263,12 @@ class ClusterSpec:
             "envoy_access_log": self.envoy_access_log,
             "address": self.address,
             "ssh_config": self.ssh_config,
+            "workload": self.workload,
         }
+
+
+# Topology settings a spec may override per service; topology.py checks their values.
+WORKLOAD_KEYS = {"delay_s", "work_units", "cpu_workers", "heavy_multiplier"}
 
 
 def envoy_breakers(a_instances: int, a_concurrency: int, envoy_concurrency: int) -> dict[str, int]:
@@ -278,6 +293,33 @@ ENVOY_ENDPOINTS = """              - endpoint:
                   address:
                     socket_address: {address: a-2, port_value: 50051}
 """
+
+
+WEB_PAGE = "deploy/web/demo.html"  # mounted into the ingress Envoy, served at /
+WEB_PAGE_IN_ENVOY = "/etc/envoy/demo.html"
+ENVOY_GRPC_ROUTE = '                        - match: {prefix: "/processing.v1.ProcessingService/"}\n'
+ENVOY_ROUTES_NAME = "                  name: entry_routes\n"
+
+
+def add_web_page(text: str) -> str:
+    """Serve the demo page at / from the ingress itself, so the browser calls gRPC-Web same-origin."""
+    if ENVOY_GRPC_ROUTE not in text or ENVOY_ROUTES_NAME not in text:
+        raise ValueError("envoy template has no gRPC route; update add_web_page in multihost.py")
+    page = (
+        '                        - match: {path: "/"}\n'
+        "                          direct_response:\n"
+        "                            status: 200\n"
+        f"                            body: {{filename: {WEB_PAGE_IN_ENVOY}}}\n"
+        "                          response_headers_to_add:\n"
+        "                            - header: {key: content-type, value: text/html; charset=utf-8}\n"
+        "                              append_action: OVERWRITE_IF_EXISTS_OR_ADD\n"
+    )
+    text = text.replace(ENVOY_GRPC_ROUTE, page + ENVOY_GRPC_ROUTE)
+    # Envoy refuses direct_response bodies over 4 KB unless the route table raises the cap.
+    return text.replace(
+        ENVOY_ROUTES_NAME,
+        ENVOY_ROUTES_NAME + "                  max_direct_response_body_size_bytes: 262144\n",
+    )
 
 
 def render_envoy(template: str, endpoints: list[tuple[str, str, int]], limits: dict, access_log: str) -> str:
@@ -321,6 +363,7 @@ class ClusterDeployment:
             service["instances"] = {}
             if name in spec.concurrency:
                 service["concurrency"] = spec.concurrency[name]
+            service.update(spec.workload.get(name, {}))
         for node, instances in spec.placement().items():
             for service, instance, port in instances:
                 topology["services"][service]["instances"][instance] = f"{self.nodes[node]}:{port}"
@@ -336,6 +379,10 @@ class ClusterDeployment:
             if "dependencies" in service:
                 service["dependencies"] = [d for d in service["dependencies"] if d not in absent]
         self._write(directory / "topology.json", topology)
+        # Fail here, not when every container refuses to start on the VMs.
+        from grpc_lb.topology import load_topology
+
+        load_topology(directory / "topology.json")
         self._write(
             directory / "bootstrap.json",
             {
@@ -441,14 +488,18 @@ class ClusterDeployment:
                 }
             if node in spec.ingress:
                 (target / "envoy.yaml").write_text(
-                    render_envoy(template, a_endpoints, limits, spec.envoy_access_log), encoding="utf-8"
+                    add_web_page(render_envoy(template, a_endpoints, limits, spec.envoy_access_log)),
+                    encoding="utf-8",
                 )
                 services["ingress"] = {
                     "image": ENVOY_IMAGE,
                     "ports": [f"{spec.ingress_port}:50050", "9901:9901"],
                     "restart": "unless-stopped",
                     "command": ["-c", "/etc/envoy/envoy.yaml", "--concurrency", str(spec.envoy_concurrency)],
-                    "volumes": ["./envoy.yaml:/etc/envoy/envoy.yaml:ro"],
+                    "volumes": [
+                        "./envoy.yaml:/etc/envoy/envoy.yaml:ro",
+                        f"../../{WEB_PAGE}:{WEB_PAGE_IN_ENVOY}:ro",
+                    ],
                     "logging": LOGGING,
                 }
             self._write(target / "compose.json", {"services": services, "volumes": {"consul-data": {}}})
@@ -478,7 +529,7 @@ class ClusterDeployment:
 def bundle(output: Path, cluster: Path) -> str:
     """Only source/configuration enters the archive; never local keys or results."""
     output.parent.mkdir(parents=True, exist_ok=True)
-    allowed = {".py", ".proto", ".json", ".yaml", ".toml", ".md"}
+    allowed = {".py", ".proto", ".json", ".yaml", ".toml", ".md", ".html"}
     candidates = [ROOT / "pyproject.toml", ROOT / "README.md", ROOT / ".dockerignore"]
     for folder in ("src", "api", "configs", "deploy", "scripts", "tests", "docs"):
         candidates.extend((ROOT / folder).rglob("*"))

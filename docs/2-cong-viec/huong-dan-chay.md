@@ -270,7 +270,27 @@ Trong `scale_probe`, "ổn định sau" chỉ xét lỗi, vì độ trễ không
 
 **Tắt các VM ngay khi đo xong.**
 
-## 8. Khi gặp lỗi công cụ, báo kèm
+## 8. Tác vụ CPU: B tính Fibonacci O(n)
+
+Mặc định B chỉ `sleep` khoảng 5 ms: không tốn CPU, nên không có hàng đợi và độ chậm không đổi theo tải. Với spec `configs/cluster.aws-4node-4a4b-cpu.json`, mỗi request B tính F(n) mod 10⁹+7 bằng vòng lặp (O(n) thời gian, O(1) bộ nhớ); request nặng tính 5n. Phép tính chạy ở một tiến trình worker riêng (`cpu_workers`, mặc định 1); request chờ worker được tính vào `x-server-queue-ms`, tín hiệu áp lực mà RL đọc. B trả F(n) trong trailer `x-work-result`.
+
+Cài đặt nằm ở mục `workload` của spec: `{"service-b": {"work_units": 30000, "cpu_workers": 1, "delay_s": 0}}`. Đổi n thì sửa số này rồi `render`, `bundle`, `deploy`, `verify` như mục 6. Trên laptop n = 30 000 tốn khoảng 5 ms; trên EC2 phải đo lại (E0).
+
+Mọi bài chạy trên node4 (mục 7.0), 3 lần lặp, `--settle 90`. `<HỒ SƠ>` là `step-up` nhân với hệ số chọn ở E0.
+
+| Bài | Cụm | Lệnh (phần khác nhau) | Trả lời |
+|---|---|---|---|
+| E0 | CPU | `scale_probe.py --rates 100 200 300 400 500 600 --duration 60` và `multihost.py stats` song song | Trần của cụm; B có phải tầng bão hòa đầu tiên không. Chọn hệ số cho `<HỒ SƠ>` để đoạn cao nhất ở khoảng 80% trần |
+| E1 | sleep (spec cũ) | `run_load.py --scenarios even slow-b2 --profiles 'step-up x2'` | Kết quả của báo cáo khi đo trong VPC: P50, P90, độ trễ trung bình |
+| E2 | CPU | `run_load.py --scenarios even --profiles '<HỒ SƠ>'` | Chia tải theo độ trễ có làm hại khi các B như nhau không |
+| E3 | CPU | `run_load.py --scenarios cpu-b2 --cpu-limit 0.5 --profiles '<HỒ SƠ>'` | b-2 chậm dần theo tải: RL (có tín hiệu hàng đợi) có hơn β cố định không |
+| E4 | CPU | `run_load.py --scenarios even --heavy-share 0.1 --profiles '<HỒ SƠ>'` | Thời gian xử lý đổi theo request: chỗ mạnh của Least Request |
+
+Mỗi lệnh `run_load.py` dùng `--env configs/lab.vpc.json --variants xds static static-lr xds-beta xds-rl`. `static` là mốc của `static-lr`, vì Least Request chạy trên đường static.
+
+**Trước E3, thử tay một lần:** `labenv limit-cpu b-2 --cpus 0.5`, rồi trên node chứa b-2 (node2 ở cụm 4A/4B) chạy `sudo docker inspect -f '{{.HostConfig.NanoCpus}}' $(sudo docker ps -qf name=b-2)`, phải in `500000000`. Sau `labenv heal`, số này phải bằng số vCPU × 10⁹ (giới hạn được nâng lên cả máy, tức không còn giới hạn). Công cụ chưa được thử trên cụm thật.
+
+## 9. Khi gặp lỗi công cụ, báo kèm
 
 - Lệnh đã chạy, nguyên văn.
 - Phần in ra cuối cùng (traceback hoặc thông báo lỗi).

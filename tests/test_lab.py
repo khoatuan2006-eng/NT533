@@ -284,3 +284,14 @@ def test_slow_b2_b3_delays_two_replicas():
     )
     run_load.prepare(lab, "slow-b2-b3", 50)
     assert calls == [("heal",), ("b-2", 50), ("b-3", 50)]
+
+
+def test_cpu_b2_caps_b2_cpu():
+    calls = []
+    lab = SimpleNamespace(
+        heal=lambda: calls.append(("heal",)),
+        limit_cpu=lambda instance, **kw: calls.append((instance, kw["cpus"])),
+    )
+    run_load.prepare(lab, "cpu-b2", 50, 0.5)
+    assert calls == [("heal",), ("b-2", 0.5)]
+    assert "cpu-b2" in run_load.SCENARIOS and "cpu-b2" not in run_load.DEFAULT_SCENARIOS

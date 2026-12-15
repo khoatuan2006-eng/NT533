@@ -38,10 +38,12 @@ ROOT = Path(__file__).resolve().parents[1]
 MAX_ERROR_FRACTION = 0.01
 MIN_GOODPUT_FRACTION = 0.98
 MAX_P99_MS = 3000
-SCENARIOS = ("even", "slow-node3", "slow-b2", "slow-b2-b3")
+SCENARIOS = ("even", "slow-node3", "slow-b2", "slow-b2-b3", "cpu-b2")
+# cpu-b2 only means something when B does CPU work (work_units in the cluster spec).
+DEFAULT_SCENARIOS = ("even", "slow-node3", "slow-b2", "slow-b2-b3")
 
 
-def prepare(lab: LabEnvironment, scenario: str, slow_ms: int) -> None:
+def prepare(lab: LabEnvironment, scenario: str, slow_ms: int, cpu_limit: float = 0.5) -> None:
     lab.heal()
     if scenario == "slow-node3":
         # Everything on node3 answers slowly. On the first three-node lab that was b-2 and c-2;
@@ -55,6 +57,9 @@ def prepare(lab: LabEnvironment, scenario: str, slow_ms: int) -> None:
         # Each delay replaces its node's queueing rules, so the two must sit on different nodes.
         lab.degrade_instance("b-2", delay_ms=slow_ms)
         lab.degrade_instance("b-3", delay_ms=slow_ms)
+    elif scenario == "cpu-b2":
+        # b-2 gets a fraction of a CPU: its delay is not fixed but grows with the load it is given.
+        lab.limit_cpu("b-2", cpus=cpu_limit)
 
 
 def parameters(lab: LabEnvironment, output: Path, load: float | Profile, args) -> SimpleNamespace:
@@ -66,6 +71,7 @@ def parameters(lab: LabEnvironment, output: Path, load: float | Profile, args) -
         mode="lab",
         entry="service-a",
         workload=args.workload,
+        heavy_share=args.heavy_share,
         rate=profile.mean_rate if profile else load,
         duration=profile.duration if profile else args.duration,
         timeout=3,
@@ -85,7 +91,7 @@ def label(load: float | Profile) -> str:
 async def run_cell(lab: LabEnvironment, directory: Path, variant: str, scenario: str, load, rep, args):
     stem = f"{scenario}-{variant}-{label(load)}-r{rep}"
     output = directory / f"{stem}.json"
-    await asyncio.to_thread(prepare, lab, scenario, args.slow_ms)
+    await asyncio.to_thread(prepare, lab, scenario, args.slow_ms, args.cpu_limit)
     try:
         await wait_ready(lab.address, expected=lab_instances(lab))
         if args.settle:
@@ -325,7 +331,7 @@ def main():
     parser.add_argument(
         "--variants", nargs="+", choices=list(VARIANTS), default=["xds", "static", "static-lr"]
     )
-    parser.add_argument("--scenarios", nargs="+", choices=SCENARIOS, default=list(SCENARIOS))
+    parser.add_argument("--scenarios", nargs="+", choices=SCENARIOS, default=list(DEFAULT_SCENARIOS))
     parser.add_argument("--rates", nargs="+", type=float, default=[50, 100, 200, 400])
     parser.add_argument(
         "--profiles",
@@ -343,6 +349,15 @@ def main():
         help="Seconds of unmeasured load before each cell, same for every variant (use 90 with xds-rl/xds-beta)",
     )
     parser.add_argument("--workload", choices=["light", "heavy"], default="light")
+    parser.add_argument(
+        "--heavy-share",
+        type=float,
+        default=0,
+        help="Fraction of requests sent as heavy (the rest light), e.g. 0.1; needs --workload light",
+    )
+    parser.add_argument(
+        "--cpu-limit", type=float, default=0.5, help="CPUs left to b-2 in the cpu-b2 scenario"
+    )
     parser.add_argument(
         "--slow-ms",
         type=int,
@@ -362,6 +377,10 @@ def main():
         return
     if args.repetitions < 1 or args.duration < 10 or min(args.rates) <= 0 or args.slow_ms < 1:
         parser.error("repetitions >= 1, duration >= 10, positive rates and slow-ms required")
+    if not 0 <= args.heavy_share <= 1 or (args.heavy_share and args.workload != "light"):
+        parser.error("--heavy-share is a fraction 0..1 and mixes heavy into --workload light")
+    if not 0 < args.cpu_limit <= 64:
+        parser.error("--cpu-limit must be in (0, 64]")
     try:
         args.loads = [parse_profile(text) for text in args.profiles] if args.profiles else list(args.rates)
     except ValueError as error:

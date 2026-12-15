@@ -64,6 +64,21 @@ def test_three_node_placement_and_network_addresses(tmp_path):
     assert "port_value: 50050" in envoy
 
 
+def test_ingress_serves_the_demo_page_and_grpc_web(tmp_path):
+    ClusterDeployment(["192.168.1.201", "192.168.1.202", "192.168.1.203"]).render(tmp_path)
+    envoy = (tmp_path / "node1/envoy.yaml").read_text()
+    # The page route must come before the gRPC route and the body cap must allow the page.
+    assert envoy.index('match: {path: "/"}') < envoy.index(
+        'match: {prefix: "/processing.v1.ProcessingService/"}'
+    )
+    assert "body: {filename: /etc/envoy/demo.html}" in envoy
+    assert "envoy.filters.http.grpc_web" in envoy
+    page = Path(__file__).parents[1] / "deploy/web/demo.html"
+    assert page.stat().st_size < 262144
+    volumes = json.loads((tmp_path / "node1/compose.json").read_text())["services"]["ingress"]["volumes"]
+    assert "../../deploy/web/demo.html:/etc/envoy/demo.html:ro" in volumes
+
+
 ClusterSpec = MODULE["ClusterSpec"]
 EXAMPLE = Path(__file__).parents[1] / "configs/cluster.example.json"
 
@@ -263,3 +278,29 @@ def test_spec_without_c_drops_it_from_the_call_graph(tmp_path):
     path.write_text(json.dumps(raw), encoding="utf-8")
     with pytest.raises(ValueError, match="service-b"):
         ClusterSpec.from_file(path)
+
+
+def test_spec_workload_sets_cpu_work_for_one_service(tmp_path):
+    workload = {"service-b": {"work_units": 30000, "cpu_workers": 1, "delay_s": 0}}
+    spec = ClusterSpec.from_file(example_spec(tmp_path, workload=workload))
+    out = tmp_path / "cluster"
+    ClusterDeployment(spec).render(out)
+    _, topology = load_topology(out / "topology.json")
+    assert topology["service-b"].work_units == 30000 and topology["service-b"].delay_s == 0
+    assert topology["service-a"].work_units == 0  # A stays a coordinator that only waits
+    assert spec.to_json()["workload"] == workload
+
+
+@pytest.mark.parametrize(
+    "workload",
+    [{"service-x": {"work_units": 1}}, {"service-b": {"timeout_s": 1}}, {"service-b": {}}],
+)
+def test_spec_workload_rejects_unknown_services_and_keys(tmp_path, workload):
+    with pytest.raises(ValueError):
+        ClusterSpec.from_file(example_spec(tmp_path, workload=workload))
+
+
+def test_bad_workload_values_fail_at_render_not_on_the_vms(tmp_path):
+    spec = ClusterSpec.from_file(example_spec(tmp_path, workload={"service-b": {"work_units": -5}}))
+    with pytest.raises(ValueError, match="work_units"):
+        ClusterDeployment(spec).render(tmp_path / "cluster")
