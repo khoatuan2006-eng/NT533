@@ -280,6 +280,33 @@ ENVOY_ENDPOINTS = """              - endpoint:
 """
 
 
+WEB_PAGE = "deploy/web/demo.html"  # mounted into the ingress Envoy, served at /
+WEB_PAGE_IN_ENVOY = "/etc/envoy/demo.html"
+ENVOY_GRPC_ROUTE = '                        - match: {prefix: "/processing.v1.ProcessingService/"}\n'
+ENVOY_ROUTES_NAME = "                  name: entry_routes\n"
+
+
+def add_web_page(text: str) -> str:
+    """Serve the demo page at / from the ingress itself, so the browser calls gRPC-Web same-origin."""
+    if ENVOY_GRPC_ROUTE not in text or ENVOY_ROUTES_NAME not in text:
+        raise ValueError("envoy template has no gRPC route; update add_web_page in multihost.py")
+    page = (
+        '                        - match: {path: "/"}\n'
+        "                          direct_response:\n"
+        "                            status: 200\n"
+        f"                            body: {{filename: {WEB_PAGE_IN_ENVOY}}}\n"
+        "                          response_headers_to_add:\n"
+        "                            - header: {key: content-type, value: text/html; charset=utf-8}\n"
+        "                              append_action: OVERWRITE_IF_EXISTS_OR_ADD\n"
+    )
+    text = text.replace(ENVOY_GRPC_ROUTE, page + ENVOY_GRPC_ROUTE)
+    # Envoy refuses direct_response bodies over 4 KB unless the route table raises the cap.
+    return text.replace(
+        ENVOY_ROUTES_NAME,
+        ENVOY_ROUTES_NAME + "                  max_direct_response_body_size_bytes: 262144\n",
+    )
+
+
 def render_envoy(template: str, endpoints: list[tuple[str, str, int]], limits: dict, access_log: str) -> str:
     if ENVOY_ENDPOINTS not in template:
         raise ValueError("deploy/envoy.microservices.yaml changed; update ENVOY_ENDPOINTS in multihost.py")
@@ -441,14 +468,18 @@ class ClusterDeployment:
                 }
             if node in spec.ingress:
                 (target / "envoy.yaml").write_text(
-                    render_envoy(template, a_endpoints, limits, spec.envoy_access_log), encoding="utf-8"
+                    add_web_page(render_envoy(template, a_endpoints, limits, spec.envoy_access_log)),
+                    encoding="utf-8",
                 )
                 services["ingress"] = {
                     "image": ENVOY_IMAGE,
                     "ports": [f"{spec.ingress_port}:50050", "9901:9901"],
                     "restart": "unless-stopped",
                     "command": ["-c", "/etc/envoy/envoy.yaml", "--concurrency", str(spec.envoy_concurrency)],
-                    "volumes": ["./envoy.yaml:/etc/envoy/envoy.yaml:ro"],
+                    "volumes": [
+                        "./envoy.yaml:/etc/envoy/envoy.yaml:ro",
+                        f"../../{WEB_PAGE}:{WEB_PAGE_IN_ENVOY}:ro",
+                    ],
                     "logging": LOGGING,
                 }
             self._write(target / "compose.json", {"services": services, "volumes": {"consul-data": {}}})
@@ -478,7 +509,7 @@ class ClusterDeployment:
 def bundle(output: Path, cluster: Path) -> str:
     """Only source/configuration enters the archive; never local keys or results."""
     output.parent.mkdir(parents=True, exist_ok=True)
-    allowed = {".py", ".proto", ".json", ".yaml", ".toml", ".md"}
+    allowed = {".py", ".proto", ".json", ".yaml", ".toml", ".md", ".html"}
     candidates = [ROOT / "pyproject.toml", ROOT / "README.md", ROOT / ".dockerignore"]
     for folder in ("src", "api", "configs", "deploy", "scripts", "tests", "docs"):
         candidates.extend((ROOT / folder).rglob("*"))

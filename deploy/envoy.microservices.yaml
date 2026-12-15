@@ -44,6 +44,11 @@ static_resources:
                           grpc_status: "%GRPC_STATUS%"
                           response_flags: "%RESPONSE_FLAGS%"
                 http_filters:
+                  # Lets the demo web page call Execute from a browser (gRPC-Web over HTTP/1.1);
+                  # native gRPC clients pass through unchanged.
+                  - name: envoy.filters.http.grpc_web
+                    typed_config:
+                      "@type": type.googleapis.com/envoy.extensions.filters.http.grpc_web.v3.GrpcWeb
                   - name: envoy.filters.http.router
                     typed_config:
                       "@type": type.googleapis.com/envoy.extensions.filters.http.router.v3.Router

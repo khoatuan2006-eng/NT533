@@ -1,0 +1,233 @@
+<!doctype html>
+<!--
+  Demo page served by the ingress Envoy at /. It calls processing.v1.ProcessingService/Execute
+  with gRPC-Web (same origin, so no CORS) at a chosen rate and shows which A/B/C instance served
+  each request. Every browser tab or phone that opens it is one more client.
+  Not a measurement tool: browsers keep about 6 HTTP/1.1 connections per host, so the rate is capped.
+-->
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Demo cân bằng tải</title>
+<style>
+  :root {
+    --bg: #f6f7f9; --card: #fff; --text: #1d2433; --muted: #667085; --line: #e4e7ec;
+    --ok: #12a150; --bad: #d92d20; --accent: #2e6be6;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #12151b; --card: #1b2029; --text: #e6e9ef; --muted: #98a2b3; --line: #2b3240;
+            --ok: #3ccf7a; --bad: #ff6b5e; --accent: #6c9cff; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+         background: var(--bg); color: var(--text); }
+  main { max-width: 1040px; margin: 0 auto; padding: 20px 16px 40px; }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  .sub { color: var(--muted); margin: 0 0 16px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; }
+  .controls { display: flex; flex-wrap: wrap; gap: 14px 22px; align-items: center; margin-bottom: 14px; }
+  button { font: inherit; font-weight: 600; border: 0; border-radius: 8px; padding: 9px 22px;
+           background: var(--accent); color: #fff; cursor: pointer; min-width: 120px; }
+  button.stop { background: var(--bad); }
+  label { color: var(--muted); display: flex; align-items: center; gap: 8px; }
+  input[type=range] { width: 160px; }
+  select { font: inherit; padding: 4px 6px; border-radius: 6px; border: 1px solid var(--line);
+           background: var(--card); color: var(--text); }
+  .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; margin-bottom: 14px; }
+  .kpi .v { font-size: 24px; font-weight: 650; font-variant-numeric: tabular-nums; }
+  .kpi .k { color: var(--muted); font-size: 13px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; }
+  h2 { font-size: 15px; margin: 0 0 10px; }
+  h2 small { color: var(--muted); font-weight: 400; }
+  table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  td, th { padding: 5px 4px; text-align: left; border-bottom: 1px solid var(--line); }
+  th { color: var(--muted); font-weight: 500; font-size: 13px; }
+  td.n, th.n { text-align: right; white-space: nowrap; }
+  .bar { height: 8px; border-radius: 4px; background: var(--line); overflow: hidden; min-width: 60px; }
+  .bar > i { display: block; height: 100%; background: var(--accent); }
+  .log { font: 13px/1.6 ui-monospace, Consolas, monospace; max-height: 360px; overflow: auto; }
+  .log div { white-space: nowrap; }
+  .ok { color: var(--ok); } .bad { color: var(--bad); } .muted { color: var(--muted); }
+  .empty { color: var(--muted); padding: 6px 0; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Demo cân bằng tải gRPC</h1>
+  <p class="sub">Trang tự gửi request liên tục qua Envoy vào chuỗi A → B → C và cho thấy instance nào phục vụ.
+    Mỗi tab hoặc điện thoại mở trang này là thêm một client.</p>
+
+  <div class="card controls">
+    <button id="toggle">Bắt đầu</button>
+    <label>Tốc độ <input id="rate" type="range" min="1" max="15" value="5"> <b id="rateText">5</b> request/giây</label>
+    <label>Tải <select id="workload"><option value="light">nhẹ</option><option value="heavy">nặng</option></select></label>
+    <span class="muted" id="client"></span>
+  </div>
+
+  <div class="kpis">
+    <div class="card kpi"><div class="v" id="sent">0</div><div class="k">Đã gửi</div></div>
+    <div class="card kpi"><div class="v ok" id="okCount">0</div><div class="k">Thành công</div></div>
+    <div class="card kpi"><div class="v bad" id="errCount">0</div><div class="k">Lỗi</div></div>
+    <div class="card kpi"><div class="v" id="rps">0</div><div class="k">Request/giây (10 s gần nhất)</div></div>
+    <div class="card kpi"><div class="v" id="p50">–</div><div class="k">P50 (ms)</div></div>
+    <div class="card kpi"><div class="v" id="p95">–</div><div class="k">P95 (ms)</div></div>
+  </div>
+
+  <div class="grid">
+    <div class="card">
+      <h2>Phân bố theo instance <small>10 s gần nhất</small></h2>
+      <div id="instances"><div class="empty">Chưa có request.</div></div>
+    </div>
+    <div class="card">
+      <h2>Request gần nhất</h2>
+      <div class="log" id="log"><div class="empty">Bấm Bắt đầu.</div></div>
+    </div>
+  </div>
+</main>
+
+<script>
+"use strict";
+const PATH = "/processing.v1.ProcessingService/Execute";
+const TIMEOUT_S = 3;
+const WINDOW_MS = 10000;
+const CODES = ["OK", "CANCELLED", "UNKNOWN", "INVALID_ARGUMENT", "DEADLINE_EXCEEDED", "NOT_FOUND",
+  "ALREADY_EXISTS", "PERMISSION_DENIED", "RESOURCE_EXHAUSTED", "FAILED_PRECONDITION", "ABORTED",
+  "OUT_OF_RANGE", "UNIMPLEMENTED", "INTERNAL", "UNAVAILABLE", "DATA_LOSS", "UNAUTHENTICATED"];
+const clientId = "web-" + Math.random().toString(36).slice(2, 7);
+const $ = (id) => document.getElementById(id);
+$("client").textContent = "Client: " + clientId;
+
+// ---- protobuf: TaskRequest out, TaskResult in (only the fields the demo needs) ----
+const enc = new TextEncoder(), dec = new TextDecoder();
+function varint(n, out) { while (n > 127) { out.push((n & 127) | 128); n >>>= 7; } out.push(n); }
+function stringField(tag, s, out) { const b = enc.encode(s); varint((tag << 3) | 2, out); varint(b.length, out); out.push(...b); }
+function taskRequest(id, workload) {
+  const out = [];
+  stringField(1, id, out);
+  stringField(2, "service-a", out);
+  stringField(3, workload, out);
+  varint((5 << 3) | 0, out); varint(64, out); // remaining_hops
+  return out;
+}
+function frame(bytes) {
+  const f = new Uint8Array(5 + bytes.length);
+  new DataView(f.buffer).setUint32(1, bytes.length);
+  f.set(bytes, 5);
+  return f;
+}
+function readVarint(b, p) { let v = 0, s = 0, x; do { x = b[p.i++]; v += (x & 127) * 2 ** s; s += 7; } while (x & 128); return v; }
+function taskResult(b) { // -> {service, instance, children}
+  const r = { service: "", instance: "", children: [] }, p = { i: 0 };
+  while (p.i < b.length) {
+    const key = readVarint(b, p), field = Math.floor(key / 8), type = key & 7;
+    if (type === 0) { readVarint(b, p); continue; }
+    if (type !== 2) break;
+    const len = readVarint(b, p), part = b.subarray(p.i, p.i + len); p.i += len;
+    if (field === 2) r.service = dec.decode(part);
+    else if (field === 3) r.instance = dec.decode(part);
+    else if (field === 4) r.children.push(taskResult(part));
+  }
+  return r;
+}
+function chain(node) { return [node.instance, ...node.children.flatMap(chain)].filter(Boolean); }
+
+// ---- one call ----
+async function call(seq, workload) {
+  const started = performance.now();
+  const abort = new AbortController();
+  const timer = setTimeout(() => abort.abort(), (TIMEOUT_S + 1) * 1000);
+  try {
+    const res = await fetch(PATH, {
+      method: "POST", signal: abort.signal, cache: "no-store",
+      headers: { "content-type": "application/grpc-web+proto", "x-grpc-web": "1", "grpc-timeout": TIMEOUT_S + "S" },
+      body: frame(taskRequest(`${clientId}-${seq}`, workload)),
+    });
+    const body = new Uint8Array(await res.arrayBuffer());
+    let status = res.headers.get("grpc-status"), message = null;
+    for (let i = 0; i + 5 <= body.length;) {
+      const flag = body[i], len = new DataView(body.buffer, body.byteOffset + i + 1, 4).getUint32(0);
+      const part = body.subarray(i + 5, i + 5 + len); i += 5 + len;
+      if (flag & 0x80) { const m = /grpc-status:\s*(\d+)/i.exec(dec.decode(part)); if (m) status = m[1]; }
+      else message = part;
+    }
+    if (!res.ok) return { code: "HTTP " + res.status, ms: performance.now() - started };
+    const code = CODES[Number(status ?? 2)] || "UNKNOWN";
+    if (code !== "OK" || !message) return { code, ms: performance.now() - started };
+    return { code, ms: performance.now() - started, served: chain(taskResult(message)) };
+  } catch (e) {
+    return { code: e.name === "AbortError" ? "DEADLINE_EXCEEDED" : "NETWORK", ms: performance.now() - started };
+  } finally { clearTimeout(timer); }
+}
+
+// ---- state and loop ----
+let running = false, seq = 0, sent = 0, ok = 0, errors = 0, recent = [], ticker = null;
+function rate() { return Number($("rate").value); }
+function schedule() {
+  clearInterval(ticker);
+  if (running) ticker = setInterval(fire, 1000 / rate());
+}
+async function fire() {
+  const n = ++seq; sent++;
+  const r = await call(n, $("workload").value);
+  r.at = Date.now(); r.seq = n;
+  if (r.code === "OK") ok++; else errors++;
+  recent.push(r);
+  addLog(r);
+}
+function addLog(r) {
+  const log = $("log");
+  if (log.firstElementChild?.classList.contains("empty")) log.innerHTML = "";
+  const line = document.createElement("div");
+  const ms = Math.round(r.ms).toString().padStart(5);
+  line.innerHTML = r.code === "OK"
+    ? `<span class="muted">#${r.seq}</span> <span class="ok">OK</span> ${ms} ms  ${r.served.join(" → ")}`
+    : `<span class="muted">#${r.seq}</span> <span class="bad">${r.code}</span> ${ms} ms`;
+  log.prepend(line);
+  while (log.childElementCount > 40) log.lastElementChild.remove();
+}
+function pct(values, q) {
+  if (!values.length) return null;
+  const s = [...values].sort((a, b) => a - b);
+  return s[Math.min(s.length - 1, Math.round(q / 100 * (s.length - 1)))];
+}
+function render() {
+  const now = Date.now();
+  recent = recent.filter((r) => now - r.at <= WINDOW_MS);
+  $("sent").textContent = sent; $("okCount").textContent = ok; $("errCount").textContent = errors;
+  $("rps").textContent = (recent.length / (WINDOW_MS / 1000)).toFixed(1);
+  const good = recent.filter((r) => r.code === "OK");
+  const p50 = pct(good.map((r) => r.ms), 50), p95 = pct(good.map((r) => r.ms), 95);
+  $("p50").textContent = p50 === null ? "–" : Math.round(p50);
+  $("p95").textContent = p95 === null ? "–" : Math.round(p95);
+
+  // per instance: share of requests in its service, and mean end-to-end time of those requests
+  const by = new Map();
+  for (const r of good) for (const name of r.served) {
+    const e = by.get(name) || { n: 0, ms: 0 }; e.n++; e.ms += r.ms; by.set(name, e);
+  }
+  if (!by.size) { $("instances").innerHTML = '<div class="empty">Chưa có request thành công.</div>'; return; }
+  const service = (name) => name.split("-")[0];
+  const totals = new Map();
+  for (const [name, e] of by) totals.set(service(name), (totals.get(service(name)) || 0) + e.n);
+  const names = [...by.keys()].sort((a, b) => service(a).localeCompare(service(b)) || parseInt(a.split("-")[1]) - parseInt(b.split("-")[1]));
+  let html = '<table><tr><th>Instance</th><th>Tỉ lệ</th><th class="n">%</th><th class="n">TB ms</th></tr>';
+  for (const name of names) {
+    const e = by.get(name), share = 100 * e.n / totals.get(service(name));
+    html += `<tr><td>${name}</td><td><div class="bar"><i style="width:${share.toFixed(1)}%"></i></div></td>` +
+            `<td class="n">${share.toFixed(0)}</td><td class="n">${Math.round(e.ms / e.n)}</td></tr>`;
+  }
+  $("instances").innerHTML = html + "</table>";
+}
+
+$("toggle").onclick = () => {
+  running = !running;
+  $("toggle").textContent = running ? "Dừng" : "Bắt đầu";
+  $("toggle").classList.toggle("stop", running);
+  schedule();
+};
+$("rate").oninput = () => { $("rateText").textContent = rate(); schedule(); };
+setInterval(render, 500);
+</script>
+</body>
+</html>

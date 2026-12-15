@@ -38,6 +38,16 @@ python scripts/labenv.py --env results/aws-4node-4a4b/lab.json
 6. Chạy thử toàn bộ kịch bản một lần, bấm giờ từng bước.
 7. Dự phòng: mở sẵn video quay lượt chạy thử và ảnh Hình 4.1, 4.2 của báo cáo. AWS hoặc mạng lỗi thì chuyển sang chiếu video, không sửa lỗi trước mặt thầy.
 
+### Trang web demo (tùy chọn, thay cho terminal 1)
+
+Envoy ở cổng 80 phục vụ luôn một trang web (`deploy/web/demo.html`). Trang tự gửi request liên tục vào chuỗi A → B và cho thấy bản sao nào phục vụ, tỉ lệ từng bản sao và thời gian trung bình qua mỗi bản sao. Khi b-2 bị làm chậm, cột **TB ms** của b-2 tăng lên rõ ràng.
+
+1. Trang chỉ có sau khi deploy lại bằng bản phát hành mới: chạy lần lượt `render`, `bundle`, `deploy`, `verify` như mục 6 (Triển khai code lên cụm) của `docs/2-cong-viec/huong-dan-chay.md`.
+2. Mở `http://<IP node1>/` trên laptop rồi bấm **Bắt đầu**. Thanh **Tốc độ** chỉnh từ 1 đến 15 request/giây cho mỗi tab.
+3. Ai mở trang (laptop khác hoặc điện thoại) cũng thành một client nữa. Có thể chiếu mã QR của địa chỉ trên để cả lớp cùng gửi request.
+
+Kiểm tra nhanh trước giờ demo: `curl -s -o NUL -w "%{http_code}" http://<IP node1>/`, phải in ra `200`.
+
 ## Bước 1. Hệ thống đang chạy bình thường (1 phút)
 
 **Gõ (terminal 1):**

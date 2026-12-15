@@ -64,6 +64,21 @@ def test_three_node_placement_and_network_addresses(tmp_path):
     assert "port_value: 50050" in envoy
 
 
+def test_ingress_serves_the_demo_page_and_grpc_web(tmp_path):
+    ClusterDeployment(["192.168.1.201", "192.168.1.202", "192.168.1.203"]).render(tmp_path)
+    envoy = (tmp_path / "node1/envoy.yaml").read_text()
+    # The page route must come before the gRPC route and the body cap must allow the page.
+    assert envoy.index('match: {path: "/"}') < envoy.index(
+        'match: {prefix: "/processing.v1.ProcessingService/"}'
+    )
+    assert "body: {filename: /etc/envoy/demo.html}" in envoy
+    assert "envoy.filters.http.grpc_web" in envoy
+    page = Path(__file__).parents[1] / "deploy/web/demo.html"
+    assert page.stat().st_size < 262144
+    volumes = json.loads((tmp_path / "node1/compose.json").read_text())["services"]["ingress"]["volumes"]
+    assert "../../deploy/web/demo.html:/etc/envoy/demo.html:ro" in volumes
+
+
 ClusterSpec = MODULE["ClusterSpec"]
 EXAMPLE = Path(__file__).parents[1] / "configs/cluster.example.json"
 
