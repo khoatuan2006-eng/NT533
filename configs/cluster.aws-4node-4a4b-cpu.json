@@ -59,7 +59,7 @@
   "ssh_config": "configs/ssh-config.aws-new",
   "workload": {
     "service-b": {
-      "work_units": 30000,
+      "work_units": 65000,
       "cpu_workers": 1,
       "delay_s": 0
     }

@@ -1,0 +1,52 @@
+{
+  "schema_version": 2,
+  "run_id": "31e00e9709dc4864b6b5c6f3b275489f",
+  "started_unix_s": 1797330070.345888,
+  "python": "3.12.3",
+  "grpc": "1.84.0",
+  "parameters": {
+    "address": "172.31.20.204:80",
+    "output": "results/e0-e4-20261215-1441/E3/settle/cpu-b2-static-lr-profile-step-upx1.2-r3.json",
+    "mode": "lab",
+    "entry": "service-a",
+    "workload": "light",
+    "heavy_share": 0,
+    "rate": 120.0,
+    "duration": 90.0,
+    "timeout": 3,
+    "ready_timeout": 30,
+    "max_inflight": 512,
+    "warmup": 100,
+    "fault_at": null,
+    "stable_window": 5,
+    "profile": null
+  },
+  "completion_elapsed_s": 90.00492649799708,
+  "raw": "results/e0-e4-20261215-1441/E3/settle/cpu-b2-static-lr-profile-step-upx1.2-r3.jsonl",
+  "summary": {
+    "scheduled": 10800,
+    "attempted": 10800,
+    "successful": 10800,
+    "codes": {
+      "OK": 10800
+    },
+    "successful_rps_offered_window": 120.0,
+    "successful_rps_elapsed": 119.99356685822926,
+    "failure_fraction_including_generator_drops": 0.0,
+    "rpc_error_fraction": 0.0,
+    "valid_load": true,
+    "success_latency_ms": {
+      "p50": 12.864252999861492,
+      "p95": 14.170864000334404,
+      "p99": 15.25312499870779
+    },
+    "all_rpc_latency_ms": {
+      "p50": 12.864252999861492,
+      "p95": 14.170864000334404,
+      "p99": 15.25312499870779
+    },
+    "schedule_lag_ms_p99": 1.1561133321578154,
+    "observed_recovery_s": null,
+    "recovery_stable_window_s": 5
+  }
+}

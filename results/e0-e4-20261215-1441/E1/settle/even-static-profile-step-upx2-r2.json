@@ -1,0 +1,52 @@
+{
+  "schema_version": 2,
+  "run_id": "7fa63b0e23054e1abba25f3bd13cc5d8",
+  "started_unix_s": 1797338896.8346186,
+  "python": "3.12.3",
+  "grpc": "1.84.0",
+  "parameters": {
+    "address": "172.31.20.204:80",
+    "output": "results/e0-e4-20261215-1441/E1/settle/even-static-profile-step-upx2-r2.json",
+    "mode": "lab",
+    "entry": "service-a",
+    "workload": "light",
+    "heavy_share": 0,
+    "rate": 200.0,
+    "duration": 90.0,
+    "timeout": 3,
+    "ready_timeout": 30,
+    "max_inflight": 512,
+    "warmup": 100,
+    "fault_at": null,
+    "stable_window": 5,
+    "profile": null
+  },
+  "completion_elapsed_s": 90.00910773400028,
+  "raw": "results/e0-e4-20261215-1441/E1/settle/even-static-profile-step-upx2-r2.jsonl",
+  "summary": {
+    "scheduled": 18000,
+    "attempted": 18000,
+    "successful": 18000,
+    "codes": {
+      "OK": 18000
+    },
+    "successful_rps_offered_window": 200.0,
+    "successful_rps_elapsed": 199.97998841585135,
+    "failure_fraction_including_generator_drops": 0.0,
+    "rpc_error_fraction": 0.0,
+    "valid_load": true,
+    "success_latency_ms": {
+      "p50": 13.330403999134433,
+      "p95": 14.417459002288524,
+      "p99": 14.875388998916605
+    },
+    "all_rpc_latency_ms": {
+      "p50": 13.330403999134433,
+      "p95": 14.417459002288524,
+      "p99": 14.875388998916605
+    },
+    "schedule_lag_ms_p99": 1.1280580000345708,
+    "observed_recovery_s": null,
+    "recovery_stable_window_s": 5
+  }
+}

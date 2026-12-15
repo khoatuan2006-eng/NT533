@@ -1,0 +1,1 @@
+{"variant": "xds-rl", "scenario": "cpu-b2", "repetition": 3, "rate": 280.0, "profile": "step-upx1.2", "profile_spec": "100:60,200:60,400:60 x1.2"}
